@@ -1,6 +1,6 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v4`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v6`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
@@ -26,7 +26,7 @@ Cliente nativo de iOS en **SwiftUI** (`v4`) conectado al backend `golf-caddy-pwa
 ## 1. Sincronizar el ZIP en tu repositorio y compilar el `.ipa` gratis
 
 ```bash
-/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v4.zip /ruta/a/tu/repo-ios \
+/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v6.zip /ruta/a/tu/repo-ios \
   --commit "feat(v4): read-only finished rounds, hole detail sheet, prefilled close hole and cleaner header" \
   --push
 ```
@@ -40,3 +40,8 @@ Cliente nativo de iOS en **SwiftUI** (`v4`) conectado al backend `golf-caddy-pwa
 - Icono nativo incluido en `GolfCaddy/Resources/Assets.xcassets/AppIcon.appiconset`.
 - GPS con estabilización de salida por centroide ponderado y filtro anti-deriva en parado.
 - Modal `Cerrar Hoyo` rediseñado con desglose de golpes de hierros/Driver, approaches (iniciando en 0), putts, penalizaciones, puntos HCP y puntos Scratch.
+
+
+## Novedades v6
+- Cabecera del hoyo realineada en dos columnas centradas (`Par` / `HCP` a la izquierda y `Metros` / `+X` golpes extra a la derecha).
+- Registro de salida en calle independiente del palo: el botón `Calle / Fuera` de la pantalla principal guarda la salida en calle en el primer golpe de hoyos Par 4/5 con cualquier palo, y el modal `Cerrar Hoyo` permite elegir tanto si la salida fue en calle (`Calle / Fuera`) como el **palo de salida** (`Dr`, `3W`, `5W`, `5i`–`PW`), diferenciando en `Estadísticas` entre `% Calles (Salidas)` y `% Calles con Driver (X hoyos)`.

@@ -383,8 +383,10 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
 
         let existingHoleShots = activeRound?.shots.filter { $0.hole_number == holeNum } ?? []
         let nextShotNumber = existingHoleShots.count + 1
+        let holePar = detail.holes.first { $0.hole_number == holeNum }?.par ?? 4
         let finalDistance: Double? = (isGood && resolvedDist > 0) ? Double(resolvedDist) : nil
-        let sendFairway: Bool? = (usedClub == .dr || inFairway != nil) ? fairwayVal : nil
+        let isTeeShotOnPar4Or5 = (holePar >= 4 && (nextShotNumber == 1 || usedClub == .dr))
+        let sendFairway: Bool? = (isTeeShotOnPar4Or5 || inFairway != nil) ? fairwayVal : nil
         let uuid = UUID().uuidString
 
         let optimisticShot = ShotDTO(
@@ -463,6 +465,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         putts: Int? = nil,
         approaches: Int? = nil,
         inFairway: Bool? = nil,
+        teeClub: String? = nil,
         gir: Bool? = nil,
         penalties: Int? = nil,
         holeNumber: Int? = nil
@@ -489,8 +492,10 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         let shotBasedStrokes = fullSwingShots + finalApproaches + inferredPutts + inferredPenalties
         let finalStrokes = strokes ?? (shotBasedStrokes > 0 ? shotBasedStrokes : par)
 
+        let firstShot = holeShots.first
         let drShot = holeShots.first { $0.club == GolfClub.dr.rawValue }
-        let finalFairway: Bool? = par >= 4 ? (inFairway ?? drShot?.fairway_hit ?? fairwayHit) : nil
+        let resolvedTeeClub: String? = par >= 4 ? (teeClub ?? firstShot?.club ?? drShot?.club) : nil
+        let finalFairway: Bool? = par >= 4 ? (inFairway ?? firstShot?.fairway_hit ?? drShot?.fairway_hit ?? fairwayHit) : nil
 
         let strokesToGreen = max(1, finalStrokes - inferredPutts)
         let autoGir = gir ?? (strokesToGreen <= max(1, par - 2))
@@ -501,6 +506,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             let putts: Int
             let approaches: Int
             let fairway_hit: Bool?
+            let tee_club: String?
             let gir: Bool
             let penalty_strokes: Int
         }
@@ -511,6 +517,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             putts: max(0, inferredPutts),
             approaches: max(0, finalApproaches),
             fairway_hit: finalFairway,
+            tee_club: resolvedTeeClub,
             gir: autoGir,
             penalty_strokes: max(0, inferredPenalties)
         )
@@ -523,6 +530,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
                 putts: max(0, inferredPutts),
                 approaches: max(0, finalApproaches),
                 fairway_hit: finalFairway,
+                tee_club: resolvedTeeClub,
                 gir: autoGir,
                 penalty_strokes: max(0, inferredPenalties),
                 stableford_points: nil

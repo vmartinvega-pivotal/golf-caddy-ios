@@ -52,3 +52,13 @@
      - `Approaches` inicia en `0` en hoyos nuevos (en lugar de copiarse desde los golpes grabados), permitiendo sumar approaches cortos independientes.
      - Desglose claro en 4 contadores independientes: **Golpes de hierros / Driver**, **Golpes de approaches**, **Golpes de putts** y **Penalizaciones**, cuya suma calcula en tiempo real los **Golpes Totales** del hoyo.
      - Marcador superior deportivo con **Golpes Totales**, **Puntos HCP (Stableford Neto)** y **Puntos Scratch (Stableford Bruto)** junto a la diferencia respecto al Par.
+
+---
+
+## Iteración 6 — Alineación de HCP en cabecera y Salida en Calle independiente del palo (`v6`)
+- **Qué se hizo:**
+  1. **Alineación centrada de `Par` y `HCP` en cabecera (`FieldTabView.holeHeaderCard`):** Reestructurada la tarjeta derecha en dos columnas centradas (`Par X` centrado sobre `HCP: Y` y `Metros` centrado sobre `+Z` golpes extra), eliminando el desplazamiento hacia la derecha de `HCP` respecto a `Par`.
+  2. **Salida en calle independiente del palo + registro del palo de salida (`tee_club`):**
+     - En la pantalla principal (`GolfCaddyManager.recordShot`), el selector `Calle / Fuera` registra `fairway_hit` en cualquier golpe de salida (golpe #1 en hoyos Par 4 y Par 5), tanto si sales con `Dr` como si sales con madera o hierro.
+     - En `CloseHoleSheetView` y `HoleDetailSheetView` se sustituye «Salida en calle (Driver)» por **«Salida en calle»** (`Calle` / `Fuera`) acompañado de un selector rápido del **palo de salida** (`Dr`, `3W`, `5W`, `5i`, `6i`, `7i`, `8i`, `9i`, `PW`), precargado automáticamente desde el primer golpe grabado del hoyo.
+     - En `StatsTabView` se muestran ahora por separado **`% Calles (Salidas)`** (todas las salidas en Par 4/5) y **`% Calles con Driver (X hoyos)`** (solo los hoyos en los que se salió con Driver).

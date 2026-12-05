@@ -14,7 +14,7 @@ Vamos a continuar con el desarrollo iterativo y sincronizado de dos proyectos co
 - **Tarjetas de campos:** Usar únicamente datos 100 % reales y verificados (nunca inventar metros ni índices de hándicap de hoyo).
 - **Modo híbrido de juego:** Mantener el registro detallado **golpe a golpe** (con distancias por palo) y el **cierre rápido hoyo a hoyo** (golpes totales + salida en calle Driver + putts + approaches + penalizaciones + GIR automático).
 - **Calidad de golpe:** Solo dos estados: **Bueno (`good`)** (guarda distancia y alimenta medias por palo) y **Malo (`miss`)** (ignora distancia para no ensuciar medias, suma el golpe en el resultado del hoyo).
-- **Driver (`Dr`):** Mostrar salida en calle (`fairway_hit`: SÍ/NO) exclusivamente cuando el palo seleccionado es `Dr` en pantalla principal, o en el modal de cierre rápido en hoyos Par 4 / Par 5, sin duplicar el conteo por hoyo en `% Calles (Driver)`.
+- **Salida en calle (`fairway_hit` + `tee_club`):** Registrar si la salida fue a calle (`Calle`/`Fuera`) independientemente del palo de salida en hoyos Par 4/5 y guardar el palo de salida (`tee_club`) para distinguir `% Calles (Salidas)` y `% Calles con Driver (X hoyos)` sin duplicar el conteo por hoyo.
 - **Penalizaciones:** Permitir sumar penalizaciones (`0`, `+1`, `+2`) en cada golpe y editarlas en el cierre de hoyo, reflejándolas automáticamente en bruto, neto, Stableford y estadísticas.
 - **Migraciones SQLite:** Mantener compatibilidad hacia atrás (`ALTER TABLE` seguro en `init_db()`) para conservar rondas existentes.
 

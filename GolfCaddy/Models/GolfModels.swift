@@ -245,6 +245,7 @@ struct HoleScoreDTO: Codable, Identifiable, Hashable {
     let putts: Int?
     let approaches: Int?
     let fairway_hit: Bool?
+    let tee_club: String?
     let gir: Bool?
     let penalty_strokes: Int?
     let stableford_points: Int?
@@ -255,6 +256,7 @@ struct HoleScoreDTO: Codable, Identifiable, Hashable {
         case putts
         case approaches
         case fairway_hit
+        case tee_club
         case gir
         case penalties, penalty_strokes
         case stableford_pts, stableford_points
@@ -267,6 +269,7 @@ struct HoleScoreDTO: Codable, Identifiable, Hashable {
         putts: Int? = nil,
         approaches: Int? = nil,
         fairway_hit: Bool? = nil,
+        tee_club: String? = nil,
         gir: Bool? = nil,
         penalty_strokes: Int? = nil,
         stableford_points: Int? = nil
@@ -277,6 +280,7 @@ struct HoleScoreDTO: Codable, Identifiable, Hashable {
         self.putts = putts
         self.approaches = approaches
         self.fairway_hit = fairway_hit
+        self.tee_club = tee_club
         self.gir = gir
         self.penalty_strokes = penalty_strokes
         self.stableford_points = stableford_points
@@ -304,6 +308,7 @@ struct HoleScoreDTO: Codable, Identifiable, Hashable {
         } else {
             self.fairway_hit = nil
         }
+        self.tee_club = try c.decodeIfPresent(String.self, forKey: .tee_club)
         if let girBool = try? c.decodeIfPresent(Bool.self, forKey: .gir) {
             self.gir = girBool
         } else if let girInt = try? c.decodeIfPresent(Int.self, forKey: .gir) {
@@ -333,6 +338,7 @@ struct HoleScoreDTO: Codable, Identifiable, Hashable {
         try c.encodeIfPresent(putts, forKey: .putts)
         try c.encodeIfPresent(approaches, forKey: .approaches)
         try c.encodeIfPresent(fairway_hit, forKey: .fairway_hit)
+        try c.encodeIfPresent(tee_club, forKey: .tee_club)
         try c.encodeIfPresent(gir, forKey: .gir)
         try c.encodeIfPresent(penalty_strokes, forKey: .penalties)
         try c.encodeIfPresent(stableford_points, forKey: .stableford_pts)
@@ -532,6 +538,8 @@ struct StatsOverviewDTO: Codable {
     let total_rounds: Int?
     let total_shots: Int?
     let fairway_pct: Double?
+    let driver_fairway_pct: Double?
+    let driver_holes_count: Int?
     let gir_pct: Double?
     let avg_putts_per_hole: Double?
     let clubs: [ClubStatDTO]?

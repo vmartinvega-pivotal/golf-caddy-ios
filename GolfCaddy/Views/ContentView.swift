@@ -64,6 +64,7 @@ struct FieldTabView: View {
     @State private var closeHolePutts: Int = 2
     @State private var closeHolePenalties: Int = 0
     @State private var closeHoleFairway: Bool = true
+    @State private var closeHoleTeeClub: String = GolfClub.dr.rawValue
     @State private var closeHoleGir: Bool = false
 
     private let clubColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
@@ -159,6 +160,7 @@ struct FieldTabView: View {
                     putts: $closeHolePutts,
                     penalties: $closeHolePenalties,
                     fairwayHit: $closeHoleFairway,
+                    teeClub: $closeHoleTeeClub,
                     gir: $closeHoleGir
                 ) { totalCalculatedStrokes in
                     Task {
@@ -167,6 +169,7 @@ struct FieldTabView: View {
                             putts: closeHolePutts,
                             approaches: closeHoleApproaches,
                             inFairway: closeHoleFairway,
+                            teeClub: closeHoleTeeClub,
                             gir: closeHoleGir,
                             penalties: closeHolePenalties
                         )
@@ -321,32 +324,32 @@ struct FieldTabView: View {
 
             if let meta = currentHoleMeta {
                 let extra = meta.strokes_received
-                VStack(alignment: .trailing, spacing: 6) {
-                    HStack(spacing: 6) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .center, spacing: 6) {
                         Text("Par \(meta.par)")
                             .font(.caption.weight(.black))
-                            .padding(.horizontal, 8)
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 3)
                             .background(Color.primary)
                             .foregroundStyle(Color(.systemBackground))
                             .clipShape(Capsule())
 
+                        Text("HCP: \(meta.stroke_index)")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    VStack(alignment: .center, spacing: 6) {
                         Text("\(meta.distance_m) m")
                             .font(.caption.weight(.black))
-                            .padding(.horizontal, 8)
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 3)
                             .background(Color.green.opacity(0.18))
                             .foregroundStyle(.green)
                             .clipShape(Capsule())
-                    }
-
-                    HStack(spacing: 8) {
-                        Text("HCP: \(meta.stroke_index)")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.secondary)
 
                         Text(extra >= 0 ? "+\(extra)" : "\(extra)")
-                            .font(.subheadline.weight(.black))
+                            .font(.caption.weight(.black))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 3)
                             .background(Color.amberBadge)
@@ -715,7 +718,9 @@ struct FieldTabView: View {
         let recordedClubShotsCount = holeShots.filter { $0.club != GolfClub.putt.rawValue }.count
         let recordedPuttsCount = holeShots.filter { $0.club == GolfClub.putt.rawValue }.count
         let recordedPenaltiesCount = holeShots.reduce(0) { $0 + ($1.penalty_strokes ?? 0) }
+        let firstTeeShot = holeShots.first
         let drShot = holeShots.first { $0.club == GolfClub.dr.rawValue }
+        let defaultTeeClub = firstTeeShot?.club ?? (caddy.selectedClub != .putt ? caddy.selectedClub.rawValue : GolfClub.dr.rawValue)
 
         if let existing = currentHoleScore {
             // Hoyo ya cerrado: recuperar exactamente los valores guardados
@@ -732,7 +737,8 @@ struct FieldTabView: View {
             closeHoleApproaches = savedApp
             closeHolePutts = savedPutts
             closeHolePenalties = savedPens
-            closeHoleFairway = existing.fairway_hit ?? drShot?.fairway_hit ?? caddy.fairwayHit
+            closeHoleTeeClub = existing.tee_club ?? defaultTeeClub
+            closeHoleFairway = existing.fairway_hit ?? firstTeeShot?.fairway_hit ?? drShot?.fairway_hit ?? caddy.fairwayHit
             if let savedGir = existing.gir {
                 closeHoleGir = savedGir
             } else {
@@ -749,7 +755,8 @@ struct FieldTabView: View {
             closeHoleApproaches = 0
             closeHolePutts = recordedPuttsCount > 0 ? recordedPuttsCount : 2
             closeHolePenalties = recordedPenaltiesCount
-            closeHoleFairway = drShot?.fairway_hit ?? caddy.fairwayHit
+            closeHoleTeeClub = defaultTeeClub
+            closeHoleFairway = firstTeeShot?.fairway_hit ?? drShot?.fairway_hit ?? caddy.fairwayHit
 
             let initialTotal = max(1, closeHoleRecordedClubShots + closeHoleApproaches + closeHolePutts + closeHolePenalties)
             let strokesToGreen = max(1, initialTotal - closeHolePutts)
@@ -886,7 +893,7 @@ struct HoleDetailSheetView: View {
                         }
                         if (holeMeta?.par ?? 4) >= 4, let fw = hs.fairway_hit {
                             HStack {
-                                Text("Salida Driver")
+                                Text(hs.tee_club != nil ? "Salida en calle (\(hs.tee_club!))" : "Salida en calle")
                                 Spacer()
                                 Text(fw ? "🟢 En calle" : "🟠 Fuera de calle")
                                     .font(.subheadline.weight(.bold))
@@ -1087,7 +1094,10 @@ struct CloseHoleSheetView: View {
     @Binding var putts: Int
     @Binding var penalties: Int
     @Binding var fairwayHit: Bool
+    @Binding var teeClub: String
     @Binding var gir: Bool
+
+    private let teeClubOptions: [GolfClub] = [.dr, .w3, .w5, .i5, .i6, .i7, .i8, .i9, .pw]
 
     let onConfirm: (Int) -> Void
 
@@ -1295,36 +1305,62 @@ struct CloseHoleSheetView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 18))
                     .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
 
-                    // 3. Estadísticas del Hoyo: Salida en calle (Driver) + GIR
+                    // 3. Estadísticas del Hoyo: Salida en calle (cualquier palo) + GIR
                     VStack(spacing: 12) {
                         if par >= 4 {
-                            HStack {
-                                Label("Salida en calle (Driver)", systemImage: "arrow.up.forward.circle.fill")
-                                    .font(.subheadline.weight(.bold))
-                                Spacer()
-                                HStack(spacing: 6) {
-                                    Button {
-                                        fairwayHit = true
-                                    } label: {
-                                        Text("Calle")
-                                            .font(.caption.weight(.black))
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 7)
-                                            .background(fairwayHit ? Color.green : Color(.secondarySystemBackground))
-                                            .foregroundStyle(fairwayHit ? .white : .primary)
-                                            .clipShape(Capsule())
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Label("Salida en calle", systemImage: "arrow.up.forward.circle.fill")
+                                            .font(.subheadline.weight(.bold))
+                                        Text("Palo de salida: \(teeClub)")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
                                     }
+                                    Spacer()
+                                    HStack(spacing: 6) {
+                                        Button {
+                                            fairwayHit = true
+                                        } label: {
+                                            Text("Calle")
+                                                .font(.caption.weight(.black))
+                                                .padding(.horizontal, 12)
+                                                .padding(.vertical, 7)
+                                                .background(fairwayHit ? Color.green : Color(.secondarySystemBackground))
+                                                .foregroundStyle(fairwayHit ? .white : .primary)
+                                                .clipShape(Capsule())
+                                        }
 
-                                    Button {
-                                        fairwayHit = false
-                                    } label: {
-                                        Text("Fuera")
-                                            .font(.caption.weight(.black))
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 7)
-                                            .background(!fairwayHit ? Color.orange : Color(.secondarySystemBackground))
-                                            .foregroundStyle(!fairwayHit ? .white : .primary)
-                                            .clipShape(Capsule())
+                                        Button {
+                                            fairwayHit = false
+                                        } label: {
+                                            Text("Fuera")
+                                                .font(.caption.weight(.black))
+                                                .padding(.horizontal, 12)
+                                                .padding(.vertical, 7)
+                                                .background(!fairwayHit ? Color.orange : Color(.secondarySystemBackground))
+                                                .foregroundStyle(!fairwayHit ? .white : .primary)
+                                                .clipShape(Capsule())
+                                        }
+                                    }
+                                }
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+                                        ForEach(teeClubOptions) { club in
+                                            Button {
+                                                teeClub = club.rawValue
+                                            } label: {
+                                                Text(club.rawValue)
+                                                    .font(.caption2.weight(.black))
+                                                    .padding(.horizontal, 10)
+                                                    .padding(.vertical, 5)
+                                                    .background(teeClub == club.rawValue ? Color.primary : Color(.secondarySystemBackground))
+                                                    .foregroundStyle(teeClub == club.rawValue ? Color(.systemBackground) : .primary)
+                                                    .clipShape(Capsule())
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
                                     }
                                 }
                             }
@@ -1468,9 +1504,16 @@ struct StatsTabView: View {
                             Text("\(s.total_rounds ?? 0)").bold()
                         }
                         HStack {
-                            Text("% Calles (Driver)")
+                            Text("% Calles (Salidas)")
                             Spacer()
                             Text(String(format: "%.1f%%", s.fairway_pct ?? 0)).bold()
+                        }
+                        if let drPct = s.driver_fairway_pct {
+                            HStack {
+                                Text("% Calles con Driver (\(s.driver_holes_count ?? 0) hoyos)")
+                                Spacer()
+                                Text(String(format: "%.1f%%", drPct)).bold()
+                            }
                         }
                         HStack {
                             Text("% GIR")
