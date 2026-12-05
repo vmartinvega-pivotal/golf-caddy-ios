@@ -1,15 +1,16 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v3`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v4`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
 ## Características principales
 
-1. **Gestión completa de Rondas y Hoyos:**
-   - Creación de ronda con botón **Cancelar** en el modal, **Finalizar Ronda** (`POST /api/rounds/{id}/close`) y **Eliminar Ronda** (`DELETE /api/rounds/{id}`) desde *En el Campo* o *Rondas*.
-   - Historial separado entre **Ronda en Curso** y **Rondas Terminadas** (con opción de reabrir o eliminar).
-   - Cabecera de hoyo con **Par**, **Metros**, **HCP del hoyo** y **golpes extra por hándicap de juego** (`+X golpes · Par personal`).
+1. **Gestión completa de Rondas y Hoyos (En Curso y Modo Lectura):**
+   - Creación de ronda desde la pantalla inicial o desde la pestaña **Rondas**, **Finalizar Ronda** (`POST /api/rounds/{id}/close`) y **Eliminar Ronda** (`DELETE /api/rounds/{id}`) en rondas en curso.
+   - **Modo solo lectura en rondas finalizadas:** Al abrir una ronda terminada desde el historial, se oculta el panel de registro y los botones de finalizar/eliminar, mostrando en su lugar **Salir de la ronda** y **Ver detalle del hoyo** (con putts, approaches, salida Driver, GIR, penalizaciones, puntos Stableford y lista completa de golpes grabados con distancias).
+   - **Edición inteligente de hoyos cerrados:** Si vuelves a entrar en **Cerrar Hoyo** sobre un hoyo ya cerrado previamente durante una ronda en curso, el formulario precarga los golpes, putts, approaches, penalizaciones, salida Driver y GIR guardados anteriormente.
+   - **Cabecera de hoyo limpia y legible:** Muestra **Par**, **Metros**, `HCP: <índice>` y golpes extra concedidos en naranja (`+2`, `+1` o `+0`), junto con el nombre del campo y los **golpes del hoyo actual** y **golpes totales acumulados hasta ese hoyo** en naranja.
    - Selección automática de palo al empezar cada hoyo: **Driver (`Dr`)** en Par 4 y Par 5, **Hierro 8 (`8i`)** en Par 3.
 2. **Control total por voz con Siri y Atajos (`AppIntents`):**
    - *«Oye Siri, inicia medición en GolfCaddy»* → Fija el punto GPS de salida de la bola.
@@ -25,8 +26,8 @@ Cliente nativo de iOS en **SwiftUI** (`v3`) conectado al backend `golf-caddy-pwa
 ## 1. Sincronizar el ZIP en tu repositorio y compilar el `.ipa` gratis
 
 ```bash
-/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v3.zip /ruta/a/tu/repo-ios \
-  --commit "feat(v3): fix API DTO mapping, round close/delete, hole strokes info and default club" \
+/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v4.zip /ruta/a/tu/repo-ios \
+  --commit "feat(v4): read-only finished rounds, hole detail sheet, prefilled close hole and cleaner header" \
   --push
 ```
 

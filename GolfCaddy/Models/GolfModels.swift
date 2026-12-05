@@ -243,6 +243,7 @@ struct HoleScoreDTO: Codable, Identifiable, Hashable {
     let par: Int?
     let strokes: Int
     let putts: Int?
+    let approaches: Int?
     let fairway_hit: Bool?
     let gir: Bool?
     let penalty_strokes: Int?
@@ -252,6 +253,7 @@ struct HoleScoreDTO: Codable, Identifiable, Hashable {
         case hole, hole_number, par
         case score, strokes
         case putts
+        case approaches
         case fairway_hit
         case gir
         case penalties, penalty_strokes
@@ -263,6 +265,7 @@ struct HoleScoreDTO: Codable, Identifiable, Hashable {
         par: Int? = nil,
         strokes: Int,
         putts: Int? = nil,
+        approaches: Int? = nil,
         fairway_hit: Bool? = nil,
         gir: Bool? = nil,
         penalty_strokes: Int? = nil,
@@ -272,6 +275,7 @@ struct HoleScoreDTO: Codable, Identifiable, Hashable {
         self.par = par
         self.strokes = strokes
         self.putts = putts
+        self.approaches = approaches
         self.fairway_hit = fairway_hit
         self.gir = gir
         self.penalty_strokes = penalty_strokes
@@ -292,6 +296,7 @@ struct HoleScoreDTO: Codable, Identifiable, Hashable {
             self.strokes = try c.decodeIfPresent(Int.self, forKey: .score) ?? 0
         }
         self.putts = try c.decodeIfPresent(Int.self, forKey: .putts)
+        self.approaches = try c.decodeIfPresent(Int.self, forKey: .approaches)
         if let fwBool = try? c.decodeIfPresent(Bool.self, forKey: .fairway_hit) {
             self.fairway_hit = fwBool
         } else if let fwInt = try? c.decodeIfPresent(Int.self, forKey: .fairway_hit) {
@@ -326,6 +331,7 @@ struct HoleScoreDTO: Codable, Identifiable, Hashable {
         try c.encode(strokes, forKey: .score)
         try c.encode(strokes, forKey: .strokes)
         try c.encodeIfPresent(putts, forKey: .putts)
+        try c.encodeIfPresent(approaches, forKey: .approaches)
         try c.encodeIfPresent(fairway_hit, forKey: .fairway_hit)
         try c.encodeIfPresent(gir, forKey: .gir)
         try c.encodeIfPresent(penalty_strokes, forKey: .penalties)

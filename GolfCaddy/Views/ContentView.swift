@@ -45,7 +45,7 @@ struct ContentView: View {
     }
 }
 
-// MARK: - Pestaña 1: En el Campo (Golpe a golpe + GPS + Cierre de Hoyo)
+// MARK: - Pestaña 1: En el Campo (Golpe a golpe + GPS + Cierre / Detalle de Hoyo)
 
 struct FieldTabView: View {
     @EnvironmentObject var caddy: GolfCaddyManager
@@ -54,15 +54,23 @@ struct FieldTabView: View {
 
     @State private var showNewRoundSheet = false
     @State private var showCloseHoleSheet = false
+    @State private var showHoleDetailSheet = false
     @State private var showFinishRoundConfirm = false
     @State private var showDeleteRoundConfirm = false
 
     @State private var closeHoleStrokes: Int = 4
     @State private var closeHolePutts: Int = 2
+    @State private var closeHoleApproaches: Int = 2
     @State private var closeHoleFairway: Bool = true
+    @State private var closeHoleGir: Bool = false
     @State private var closeHolePenalties: Int = 0
 
     private let clubColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
+
+    private var isReadOnlyRound: Bool {
+        guard let rnd = caddy.activeRound?.round else { return false }
+        return !rnd.isActive
+    }
 
     var body: some View {
         NavigationStack {
@@ -89,23 +97,28 @@ struct FieldTabView: View {
                     if caddy.activeRound == nil {
                         noActiveRoundCard
                     } else {
-                        // Selector de Hoyo con Par, Distancia, HCP del hoyo y Golpes extra por hándicap
+                        // Selector de Hoyo con Par, Distancia, HCP y golpes extra (+2 / +1 / +0)
                         holeHeaderCard
 
-                        // Banner Ronda Activa con Finalizar / Eliminar
+                        // Banner Ronda con golpes del hoyo y golpes acumulados hasta este hoyo
                         roundBannerCard
 
-                        // 1. Selección de Palo
-                        clubGridCard
+                        if isReadOnlyRound {
+                            // En ronda finalizada: solo lectura con botón Ver Detalle de Hoyo
+                            readOnlyActionCard
+                        } else {
+                            // 1. Selección de Palo
+                            clubGridCard
 
-                        // 2. Resultado (Bueno / Malo) + Calle / Fuera + Penalización
-                        shotOutcomeCard
+                            // 2. Resultado (Bueno / Malo) + Calle / Fuera + Penalización
+                            shotOutcomeCard
 
-                        // 3. Distancia GPS (Iniciar / Parar) o Manual
-                        distanceCard
+                            // 3. Distancia GPS (Iniciar / Parar) o Manual
+                            distanceCard
 
-                        // Botones principales: Añadir Golpe + Cerrar Hoyo
-                        actionButtonsCard
+                            // Botones principales: Añadir Golpe + Cerrar Hoyo
+                            actionButtonsCard
+                        }
 
                         // Golpes registrados en este hoyo
                         holeShotsListCard
@@ -116,12 +129,6 @@ struct FieldTabView: View {
             .navigationTitle("Golf Caddy")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("+ Ronda") {
-                        showNewRoundSheet = true
-                    }
-                    .font(.caption.bold())
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     if caddy.pendingQueueCount > 0 {
                         Button("Cola (\(caddy.pendingQueueCount))") {
@@ -145,19 +152,31 @@ struct FieldTabView: View {
                     par: currentHoleMeta?.par ?? 4,
                     strokes: $closeHoleStrokes,
                     putts: $closeHolePutts,
+                    approaches: $closeHoleApproaches,
                     fairwayHit: $closeHoleFairway,
+                    gir: $closeHoleGir,
                     penalties: $closeHolePenalties
                 ) {
                     Task {
                         _ = await caddy.closeHole(
                             strokes: closeHoleStrokes,
                             putts: closeHolePutts,
+                            approaches: closeHoleApproaches,
                             inFairway: closeHoleFairway,
+                            gir: closeHoleGir,
                             penalties: closeHolePenalties
                         )
                         showCloseHoleSheet = false
                     }
                 }
+            }
+            .sheet(isPresented: $showHoleDetailSheet) {
+                HoleDetailSheetView(
+                    holeNumber: caddy.currentHoleNumber,
+                    holeMeta: currentHoleMeta,
+                    holeScore: currentHoleScore,
+                    shots: currentHoleShots
+                )
             }
             .confirmationDialog(
                 "¿Finalizar esta ronda?",
@@ -244,6 +263,31 @@ struct FieldTabView: View {
         caddy.activeRound?.holes.first { $0.hole_number == caddy.currentHoleNumber }
     }
 
+    private var currentHoleScore: HoleScoreDTO? {
+        caddy.activeRound?.hole_scores.first { $0.hole_number == caddy.currentHoleNumber }
+    }
+
+    private var currentHoleShots: [ShotDTO] {
+        (caddy.activeRound?.shots ?? []).filter { $0.hole_number == caddy.currentHoleNumber }
+    }
+
+    private func strokesForHole(_ holeNum: Int) -> Int {
+        guard let detail = caddy.activeRound else { return 0 }
+        if let closed = detail.hole_scores.first(where: { $0.hole_number == holeNum }) {
+            return closed.strokes
+        }
+        let hShots = detail.shots.filter { $0.hole_number == holeNum }
+        let hPens = hShots.reduce(0) { $0 + ($1.penalty_strokes ?? 0) }
+        return hShots.count + hPens
+    }
+
+    private var cumulativeStrokesUpToCurrentHole: Int {
+        guard caddy.activeRound != nil else { return 0 }
+        return (1...caddy.currentHoleNumber).reduce(0) { partial, h in
+            partial + strokesForHole(h)
+        }
+    }
+
     private var holeHeaderCard: some View {
         HStack(spacing: 10) {
             Button {
@@ -273,8 +317,7 @@ struct FieldTabView: View {
 
             if let meta = currentHoleMeta {
                 let extra = meta.strokes_received
-                let personalPar = meta.par + extra
-                VStack(alignment: .trailing, spacing: 5) {
+                VStack(alignment: .trailing, spacing: 6) {
                     HStack(spacing: 6) {
                         Text("Par \(meta.par)")
                             .font(.caption.weight(.black))
@@ -293,15 +336,15 @@ struct FieldTabView: View {
                             .clipShape(Capsule())
                     }
 
-                    HStack(spacing: 6) {
-                        Text("HCP Hoyo: \(meta.stroke_index)")
-                            .font(.caption2.weight(.bold))
+                    HStack(spacing: 8) {
+                        Text("HCP: \(meta.stroke_index)")
+                            .font(.caption.weight(.bold))
                             .foregroundStyle(.secondary)
 
-                        Text(extra >= 0 ? "+\(extra) golpe\(extra == 1 ? "" : "s") (Par \(personalPar))" : "\(extra) golpes")
-                            .font(.caption2.weight(.black))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
+                        Text(extra >= 0 ? "+\(extra)" : "\(extra)")
+                            .font(.subheadline.weight(.black))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 3)
                             .background(Color.amberBadge)
                             .foregroundStyle(Color.orange)
                             .clipShape(Capsule())
@@ -331,52 +374,80 @@ struct FieldTabView: View {
     }
 
     private var roundBannerCard: some View {
-        let holeShotsCount = (caddy.activeRound?.shots ?? []).filter { $0.hole_number == caddy.currentHoleNumber }.count
-        let closedCount = caddy.activeRound?.hole_scores.count ?? 0
-        return VStack(spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(caddy.activeRound?.round.course_name ?? "Ronda activa")
-                        .font(.subheadline.weight(.black))
-                        .lineLimit(1)
-                    Text("HCP Juego: \(caddy.activeRound?.round.playing_handicap ?? 0) · Hoyos cerrados: \(closedCount)/18")
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.8))
-                }
+        let holeStrokes = strokesForHole(caddy.currentHoleNumber)
+        let totalUpToHere = cumulativeStrokesUpToCurrentHole
+
+        return VStack(spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
+                Text(caddy.activeRound?.round.course_name ?? "Ronda")
+                    .font(.subheadline.weight(.black))
+                    .lineLimit(2)
+
                 Spacer()
-                VStack(alignment: .trailing) {
-                    Text("GOLPE")
-                        .font(.caption2.bold())
-                        .foregroundStyle(.white.opacity(0.7))
-                    Text("#\(holeShotsCount + 1)")
-                        .font(.headline.weight(.black))
-                        .foregroundStyle(.yellow)
+
+                HStack(spacing: 12) {
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text("HOYO \(caddy.currentHoleNumber)")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.white.opacity(0.75))
+                        Text("\(holeStrokes)")
+                            .font(.headline.weight(.black).monospacedDigit())
+                            .foregroundStyle(.orange)
+                    }
+
+                    Divider()
+                        .frame(height: 24)
+                        .background(Color.white.opacity(0.25))
+
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text("TOTAL H\(caddy.currentHoleNumber)")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.white.opacity(0.75))
+                        Text("\(totalUpToHere)")
+                            .font(.headline.weight(.black).monospacedDigit())
+                            .foregroundStyle(.orange)
+                    }
                 }
             }
 
-            HStack(spacing: 8) {
+            if isReadOnlyRound {
                 Button {
-                    showFinishRoundConfirm = true
+                    caddy.exitRoundView()
+                    selectedTab = 2
                 } label: {
-                    Label("Finalizar Ronda", systemImage: "checkmark.seal.fill")
+                    Label("Salir de la ronda", systemImage: "rectangle.portrait.and.arrow.right")
                         .font(.caption.weight(.black))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
-                        .background(Color.green.opacity(0.28))
-                        .foregroundStyle(.green)
+                        .background(Color.white.opacity(0.16))
+                        .foregroundStyle(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
+            } else {
+                HStack(spacing: 8) {
+                    Button {
+                        showFinishRoundConfirm = true
+                    } label: {
+                        Label("Finalizar Ronda", systemImage: "checkmark.seal.fill")
+                            .font(.caption.weight(.black))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(Color.green.opacity(0.28))
+                            .foregroundStyle(.green)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
 
-                Button {
-                    showDeleteRoundConfirm = true
-                } label: {
-                    Label("Eliminar Ronda", systemImage: "trash.fill")
-                        .font(.caption.weight(.black))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(Color.red.opacity(0.25))
-                        .foregroundStyle(.red)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    Button {
+                        showDeleteRoundConfirm = true
+                    } label: {
+                        Label("Eliminar Ronda", systemImage: "trash.fill")
+                            .font(.caption.weight(.black))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(Color.red.opacity(0.25))
+                            .foregroundStyle(.red)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
                 }
             }
         }
@@ -384,6 +455,37 @@ struct FieldTabView: View {
         .background(Color(red: 0.06, green: 0.09, blue: 0.16))
         .foregroundStyle(.white)
         .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var readOnlyActionCard: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Label("Ronda finalizada · Solo lectura", systemImage: "lock.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if let stb = currentHoleScore?.stableford_points {
+                    Text("\(stb) pts")
+                        .font(.caption.weight(.black))
+                        .foregroundStyle(.green)
+                }
+            }
+
+            Button {
+                showHoleDetailSheet = true
+            } label: {
+                Label("Ver detalle del hoyo \(caddy.currentHoleNumber)", systemImage: "doc.text.magnifyingglass")
+                    .font(.subheadline.weight(.black))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(Color.primary)
+                    .foregroundStyle(Color(.systemBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+            }
+        }
+        .padding(12)
+        .background(Color(.systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
     }
 
     private var clubGridCard: some View {
@@ -587,14 +689,7 @@ struct FieldTabView: View {
             }
 
             Button {
-                let holeShots = (caddy.activeRound?.shots ?? []).filter { $0.hole_number == caddy.currentHoleNumber }
-                let par = currentHoleMeta?.par ?? 4
-                let puttsCount = holeShots.filter { $0.club == GolfClub.putt.rawValue }.count
-                let penCount = holeShots.reduce(0) { $0 + ($1.penalty_strokes ?? 0) }
-                closeHoleStrokes = max(1, holeShots.count > 0 ? holeShots.count + penCount : par)
-                closeHolePutts = puttsCount
-                closeHoleFairway = caddy.fairwayHit
-                closeHolePenalties = penCount
+                prepareCloseHoleModal()
                 showCloseHoleSheet = true
             } label: {
                 Label("CERRAR HOYO", systemImage: "flag.checkered")
@@ -608,9 +703,49 @@ struct FieldTabView: View {
         }
     }
 
+    private func prepareCloseHoleModal() {
+        let holeShots = currentHoleShots
+        let par = currentHoleMeta?.par ?? 4
+
+        if let existing = currentHoleScore {
+            // Si el hoyo ya había sido cerrado anteriormente, recuperar todos los valores guardados
+            closeHoleStrokes = max(1, existing.strokes)
+            let savedPutts = existing.putts ?? holeShots.filter { $0.club == GolfClub.putt.rawValue }.count
+            closeHolePutts = max(0, savedPutts)
+            let savedPens = existing.penalty_strokes ?? holeShots.reduce(0) { $0 + ($1.penalty_strokes ?? 0) }
+            closeHolePenalties = max(0, savedPens)
+            if let savedApp = existing.approaches {
+                closeHoleApproaches = max(0, savedApp)
+            } else {
+                closeHoleApproaches = max(0, closeHoleStrokes - closeHolePutts - closeHolePenalties)
+            }
+            let drShot = holeShots.first { $0.club == GolfClub.dr.rawValue }
+            closeHoleFairway = existing.fairway_hit ?? drShot?.fairway_hit ?? caddy.fairwayHit
+            if let savedGir = existing.gir {
+                closeHoleGir = savedGir
+            } else {
+                let strokesToGreen = max(1, closeHoleStrokes - closeHolePutts)
+                closeHoleGir = strokesToGreen <= max(1, par - 2)
+            }
+        } else {
+            let puttsCount = holeShots.filter { $0.club == GolfClub.putt.rawValue }.count
+            let penCount = holeShots.reduce(0) { $0 + ($1.penalty_strokes ?? 0) }
+            let strokesVal = max(1, holeShots.count > 0 ? holeShots.count + penCount : par)
+            let drShot = holeShots.first { $0.club == GolfClub.dr.rawValue }
+
+            closeHoleStrokes = strokesVal
+            closeHolePutts = puttsCount
+            closeHolePenalties = penCount
+            closeHoleApproaches = max(0, strokesVal - puttsCount - penCount)
+            closeHoleFairway = drShot?.fairway_hit ?? caddy.fairwayHit
+            let strokesToGreen = max(1, strokesVal - puttsCount)
+            closeHoleGir = strokesToGreen <= max(1, par - 2)
+        }
+    }
+
     private var holeShotsListCard: some View {
-        let holeShots = (caddy.activeRound?.shots ?? []).filter { $0.hole_number == caddy.currentHoleNumber }
-        let closedScore = (caddy.activeRound?.hole_scores ?? []).first { $0.hole_number == caddy.currentHoleNumber }
+        let holeShots = currentHoleShots
+        let closedScore = currentHoleScore
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("GOLPES EN HOYO \(caddy.currentHoleNumber) (\(holeShots.count))")
@@ -660,7 +795,7 @@ struct FieldTabView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                        if shot.client_uuid != nil {
+                        if !isReadOnlyRound, shot.client_uuid != nil {
                             Button {
                                 Task { await caddy.removeShot(clientUUID: shot.client_uuid) }
                             } label: {
@@ -683,6 +818,157 @@ struct FieldTabView: View {
 
 private extension Color {
     static let amberBadge = Color.orange.opacity(0.16)
+}
+
+// MARK: - Modal Detalle del Hoyo (Solo Lectura en Rondas Cerradas)
+
+struct HoleDetailSheetView: View {
+    @Environment(\.dismiss) private var dismiss
+    let holeNumber: Int
+    let holeMeta: CourseHoleDTO?
+    let holeScore: HoleScoreDTO?
+    let shots: [ShotDTO]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Resumen Hoyo \(holeNumber)") {
+                    if let meta = holeMeta {
+                        HStack {
+                            Text("Par / Distancia / HCP")
+                            Spacer()
+                            Text("Par \(meta.par) · \(meta.distance_m) m · HCP \(meta.stroke_index)")
+                                .font(.subheadline.weight(.bold))
+                        }
+                    }
+
+                    if let hs = holeScore {
+                        HStack {
+                            Text("Golpes totales")
+                            Spacer()
+                            Text("\(hs.strokes)")
+                                .font(.headline.weight(.black))
+                        }
+                        HStack {
+                            Text("Putts")
+                            Spacer()
+                            Text("\(hs.putts ?? shots.filter { $0.club == GolfClub.putt.rawValue }.count)")
+                                .bold()
+                        }
+                        HStack {
+                            Text("Approaches / Golpes a green")
+                            Spacer()
+                            let appVal = hs.approaches ?? max(0, hs.strokes - (hs.putts ?? 0) - (hs.penalty_strokes ?? 0))
+                            Text("\(appVal)")
+                                .bold()
+                        }
+                        HStack {
+                            Text("Penalizaciones")
+                            Spacer()
+                            let penVal = hs.penalty_strokes ?? shots.reduce(0) { $0 + ($1.penalty_strokes ?? 0) }
+                            Text(penVal > 0 ? "+\(penVal)" : "0")
+                                .bold()
+                                .foregroundStyle(penVal > 0 ? .red : .primary)
+                        }
+                        if (holeMeta?.par ?? 4) >= 4, let fw = hs.fairway_hit {
+                            HStack {
+                                Text("Salida Driver")
+                                Spacer()
+                                Text(fw ? "🟢 En calle" : "🟠 Fuera de calle")
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(fw ? .green : .orange)
+                            }
+                        }
+                        if let gir = hs.gir {
+                            HStack {
+                                Text("Green en Regulación (GIR)")
+                                Spacer()
+                                Text(gir ? "✅ Sí" : "❌ No")
+                                    .font(.subheadline.weight(.bold))
+                            }
+                        }
+                        if let stb = hs.stableford_points {
+                            HStack {
+                                Text("Puntos Stableford")
+                                Spacer()
+                                Text("\(stb) pts")
+                                    .font(.headline.weight(.black))
+                                    .foregroundStyle(.green)
+                            }
+                        }
+                    } else {
+                        let penVal = shots.reduce(0) { $0 + ($1.penalty_strokes ?? 0) }
+                        let puttVal = shots.filter { $0.club == GolfClub.putt.rawValue }.count
+                        HStack {
+                            Text("Putts registrados")
+                            Spacer()
+                            Text("\(puttVal)").bold()
+                        }
+                        HStack {
+                            Text("Penalizaciones")
+                            Spacer()
+                            Text(penVal > 0 ? "+\(penVal)" : "0").bold()
+                        }
+                    }
+                }
+
+                Section("Golpes Grabados y Distancias (\(shots.count))") {
+                    if shots.isEmpty {
+                        Text("No se grabaron golpes individuales en este hoyo.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(Array(shots.enumerated()), id: \.offset) { idx, shot in
+                            HStack(spacing: 8) {
+                                Text("#\(idx + 1) · \(shot.club)")
+                                    .font(.subheadline.weight(.bold))
+
+                                if let fw = shot.fairway_hit {
+                                    Text(fw ? "Calle" : "Fuera")
+                                        .font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(fw ? Color.green.opacity(0.18) : Color.orange.opacity(0.18))
+                                        .clipShape(Capsule())
+                                }
+
+                                if let pen = shot.penalty_strokes, pen > 0 {
+                                    Text("+\(pen) Pen")
+                                        .font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.red.opacity(0.18))
+                                        .foregroundStyle(.red)
+                                        .clipShape(Capsule())
+                                }
+
+                                Spacer()
+
+                                if let d = shot.distance_m, d > 0 {
+                                    Text("\(Int(d.rounded())) m")
+                                        .font(.subheadline.weight(.black))
+                                        .foregroundStyle(.green)
+                                } else {
+                                    Text(shot.quality == "miss" ? "Malo" : "—")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Detalle Hoyo \(holeNumber)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Cerrar") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
 }
 
 // MARK: - Modal Nueva Ronda (con botón Cancelar para salir sin bloquear)
@@ -780,20 +1066,35 @@ struct CloseHoleSheetView: View {
     let par: Int
     @Binding var strokes: Int
     @Binding var putts: Int
+    @Binding var approaches: Int
     @Binding var fairwayHit: Bool
+    @Binding var gir: Bool
     @Binding var penalties: Int
     let onConfirm: () -> Void
+
+    private func recalculateAutoGir() {
+        let strokesToGreen = max(1, strokes - putts)
+        gir = strokesToGreen <= max(1, par - 2)
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Resultado Hoyo \(holeNumber) (Par \(par))") {
                     Stepper("Golpes totales: \(strokes)", value: $strokes, in: 1...15)
+                        .onChange(of: strokes) { _, _ in
+                            recalculateAutoGir()
+                        }
                     Stepper("Putts: \(putts)", value: $putts, in: 0...8)
+                        .onChange(of: putts) { _, _ in
+                            recalculateAutoGir()
+                        }
+                    Stepper("Approaches: \(approaches)", value: $approaches, in: 0...10)
                     Stepper("Penalizaciones: \(penalties)", value: $penalties, in: 0...6)
                     if par >= 4 {
                         Toggle("Salida en calle (Driver)", isOn: $fairwayHit)
                     }
+                    Toggle("Green en Regulación (GIR)", isOn: $gir)
                 }
                 Button("Guardar Hoyo \(holeNumber) y Siguiente") {
                     onConfirm()

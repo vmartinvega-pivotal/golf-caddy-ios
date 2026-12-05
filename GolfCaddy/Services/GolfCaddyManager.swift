@@ -298,10 +298,15 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         self.isGoodShot = isGood
         self.fairwayHit = fairwayVal
 
-        guard let roundId = activeRound?.round.id else {
-            statusMessage = "No hay ninguna ronda activa. Pulsa + Nueva Ronda."
+        guard let detail = activeRound else {
+            statusMessage = "No hay ninguna ronda activa."
             return statusMessage
         }
+        guard detail.round.isActive else {
+            statusMessage = "Ronda finalizada (modo solo lectura)."
+            return statusMessage
+        }
+        let roundId = detail.round.id
 
         struct ShotCreatePayload: Encodable {
             let client_uuid: String
@@ -375,6 +380,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func removeShot(clientUUID: String?) async {
+        guard activeRound?.round.isActive == true else { return }
         guard let uuid = clientUUID, !uuid.isEmpty else { return }
         if var currentDetail = self.activeRound {
             currentDetail.shots.removeAll { $0.client_uuid == uuid }
@@ -387,17 +393,28 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         }
     }
 
+    func exitRoundView() {
+        self.activeRound = nil
+        self.statusMessage = "Vista de ronda cerrada"
+    }
+
     // MARK: - Cerrar Hoyo (y avanzar al siguiente)
 
     func closeHole(
         strokes: Int? = nil,
         putts: Int? = nil,
+        approaches: Int? = nil,
         inFairway: Bool? = nil,
+        gir: Bool? = nil,
         penalties: Int? = nil,
         holeNumber: Int? = nil
     ) async -> String {
         guard let roundDetail = activeRound else {
             statusMessage = "No hay ninguna ronda activa"
+            return statusMessage
+        }
+        guard roundDetail.round.isActive else {
+            statusMessage = "Esta ronda ya está finalizada (modo lectura)"
             return statusMessage
         }
         let roundId = roundDetail.round.id
@@ -411,18 +428,20 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         let inferredPenalties = penalties ?? holeShots.reduce(0) { $0 + ($1.penalty_strokes ?? 0) }
         let shotBasedStrokes = holeShots.count + inferredPenalties
         let finalStrokes = strokes ?? (shotBasedStrokes > 0 ? shotBasedStrokes : par)
+        let finalApproaches = approaches ?? max(0, finalStrokes - inferredPutts - inferredPenalties)
 
         let drShot = holeShots.first { $0.club == GolfClub.dr.rawValue }
-        let finalFairway: Bool? = inFairway ?? drShot?.fairway_hit ?? (par >= 4 ? fairwayHit : nil)
+        let finalFairway: Bool? = par >= 4 ? (inFairway ?? drShot?.fairway_hit ?? fairwayHit) : nil
 
         // GIR automático: llegar a green en <= (Par - 2) golpes sin contar putts
         let strokesToGreen = max(1, finalStrokes - inferredPutts)
-        let autoGir = strokesToGreen <= max(1, par - 2)
+        let autoGir = gir ?? (strokesToGreen <= max(1, par - 2))
 
         struct HoleScorePayload: Encodable {
             let hole_number: Int
             let strokes: Int
             let putts: Int
+            let approaches: Int
             let fairway_hit: Bool?
             let gir: Bool
             let penalty_strokes: Int
@@ -432,6 +451,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             hole_number: holeNum,
             strokes: max(1, finalStrokes),
             putts: max(0, inferredPutts),
+            approaches: max(0, finalApproaches),
             fairway_hit: finalFairway,
             gir: autoGir,
             penalty_strokes: max(0, inferredPenalties)
@@ -444,6 +464,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
                 par: par,
                 strokes: max(1, finalStrokes),
                 putts: max(0, inferredPutts),
+                approaches: max(0, finalApproaches),
                 fairway_hit: finalFairway,
                 gir: autoGir,
                 penalty_strokes: max(0, inferredPenalties),

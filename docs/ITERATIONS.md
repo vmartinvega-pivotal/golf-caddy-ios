@@ -25,3 +25,14 @@
   3. **Registro de golpes inmediato (`recordShot`):** Actualización optimista instantánea en `activeRound.shots` al pulsar **AÑADIR GOLPE** (sin esperar ni perder el hoyo actual al recargar) y botón para eliminar golpes individuales (`DELETE /api/shots/{client_uuid}`).
   4. **Modal `Nueva Ronda` desbloqueado (`NewRoundSheetView`):** Añadido botón `Cancelar` en barra superior (`ToolbarItem(placement: .cancellationAction)`) para cerrar el modal en cualquier momento sin quedar atrapado.
   5. **Cabecera completa de Hoyo y Palo por defecto según Par (`selectHole` / `applyDefaultClubForCurrentHole`):** Muestra **Par**, **Metros**, **HCP del hoyo (`stroke_index`)** y **golpes extra concedidos por hándicap** (`+X golpes · Par personal`). Al iniciar cada hoyo sin golpes previos, selecciona **Driver (`Dr`)** por defecto en Par 4 y Par 5, y **Hierro 8 (`8i`)** en Par 3.
+
+---
+
+## Iteración 4 — Modo lectura en rondas terminadas, detalle de hoyo, precarga en cierre de hoyo y cabecera refinada (`v4`)
+- **Qué se hizo:**
+  1. **Modo solo lectura en rondas finalizadas (`FieldTabView` + `HoleDetailSheetView`):** Al abrir una ronda con estado cerrado (`!isActive`), se ocultan los controles de registro de golpes, **Finalizar Ronda** y **Eliminar Ronda**, mostrando en su lugar el botón **Salir de la ronda** y **Ver detalle del hoyo X**, que despliega un modal de solo lectura con golpes totales, putts, approaches, penalizaciones, salida Driver, GIR, Stableford y listado de golpes grabados con sus distancias.
+  2. **Eliminado botón `+ Ronda` superior en la pestaña `En el Campo`:** Se mantiene el acceso limpio para iniciar ronda desde la pantalla inicial cuando no hay ronda activa y desde la pestaña `Rondas`.
+  3. **Precarga completa al reabrir `Cerrar Hoyo` en rondas en curso (`prepareCloseHoleModal` + `CloseHoleSheetView` + `HoleScoreDTO.approaches`):** Si el hoyo ya había sido cerrado anteriormente, el modal recupera exactamente los golpes totales, putts, approaches, penalizaciones, salida en calle (Driver) y GIR guardados en el servidor.
+  4. **Cabecera de hoyo y banner de ronda simplificados:**
+     - Muestra `HCP: <valor>` (sin repetir «Hoyo») y badge naranja más visible (`+2`, `+1`, `+0`) sin duplicar el par.
+     - En el banner del campo se elimina el subtítulo secundario y se muestran en naranja los **golpes del hoyo actual (`HOYO X`)** y los **golpes totales acumulados hasta ese hoyo (`TOTAL HX`)**.
