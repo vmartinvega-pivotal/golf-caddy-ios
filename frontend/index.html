@@ -1,0 +1,1728 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect width='180' height='180' rx='36' fill='%2315803d'/><text x='90' y='122' font-size='98' text-anchor='middle' fill='white'>⛳</text></svg>" />
+  <title>Golf Caddy PWA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; user-select: none; }
+    input, select { user-select: auto; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; color: #0f172a; }
+    .club-btn { transition: all 0.08s ease; }
+    .club-btn:active { transform: scale(0.95); }
+    .club-selected { background-color: #0f172a !important; color: #ffffff !important; border-color: #0f172a !important; box-shadow: 0 4px 10px rgba(15, 23, 42, 0.25); }
+    .qual-selected-good { background-color: #15803d !important; color: #fff !important; border-color: #15803d !important; }
+    .qual-selected-miss { background-color: #dc2626 !important; color: #fff !important; border-color: #dc2626 !important; }
+    .pill-active { background-color: #0f172a !important; color: #fff !important; border-color: #0f172a !important; }
+    .gir-yes { background-color: #15803d !important; color: #fff !important; border-color: #15803d !important; }
+    .gir-no { background-color: #dc2626 !important; color: #fff !important; border-color: #dc2626 !important; }
+    .pen-active { background-color: #b91c1c !important; color: #fff !important; border-color: #b91c1c !important; }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- CABECERA SUPERIOR: HOYO + PAR (P3/P4/P5) + METROS + HCP HOYO + GOLPES EXTRA -->
+  <header class="sticky top-0 z-30 bg-white border-b-2 border-slate-200 px-3 py-2 shadow-sm">
+    <div class="max-w-md mx-auto flex items-center justify-between gap-1.5">
+      <div class="flex items-center gap-1 shrink-0">
+        <button onclick="changeHole(-1)" class="w-8 h-10 rounded-lg bg-slate-100 border border-slate-300 font-black text-lg active:bg-slate-200">‹</button>
+        <div class="text-center min-w-[46px]">
+          <div class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Hoyo</div>
+          <div id="holeDisplay" class="text-xl font-black leading-none">1</div>
+        </div>
+        <button onclick="changeHole(1)" class="w-8 h-10 rounded-lg bg-slate-100 border border-slate-300 font-black text-lg active:bg-slate-200">›</button>
+      </div>
+
+      <div class="flex-1 flex flex-col items-center justify-center px-1">
+        <div class="flex items-center gap-1.5">
+          <span id="holeParPill" class="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white font-black text-xs tracking-wide">
+            P5
+          </span>
+          <span id="holeDistPill" class="px-2.5 py-0.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 font-black text-xs">
+            456 m
+          </span>
+        </div>
+        <div id="holeHcpInfo" class="mt-1 text-[10px] font-black text-amber-900 bg-amber-100 border border-amber-300 px-2.5 py-0.5 rounded-full leading-tight">
+          HCP 15 · +1 golpe
+        </div>
+      </div>
+
+      <button onclick="flushOfflineQueue()" id="syncBadge" class="shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-[10px] font-bold">
+        <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-600"></span>
+        <span id="syncText">Online</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto">
+
+    <!-- VISTA 1: EN EL CAMPO -->
+    <section id="view-play" class="p-3.5 space-y-3.5">
+
+      <!-- ESTADO VACÍO -->
+      <div id="noActiveRoundCard" class="hidden bg-white p-5 rounded-2xl border-2 border-slate-300 shadow-sm text-center space-y-4">
+        <div class="text-4xl">⛳</div>
+        <div>
+          <h2 class="text-lg font-black text-slate-900">No hay ninguna ronda iniciada</h2>
+          <p class="text-xs text-slate-500 mt-1">
+            Elige un campo para calcular tus golpes según tu hándicap (<strong id="emptyStateHcp">22.0</strong>) y empezar a registrar golpes.
+          </p>
+        </div>
+
+        <div class="text-left space-y-2">
+          <label class="block text-[11px] font-extrabold uppercase text-slate-500">Selecciona Campo</label>
+          <select id="emptyCourseSelect" onchange="updateEmptyRoundPreview()"
+            class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-300 font-bold text-sm bg-white"></select>
+          <div id="emptyRoundPreview" class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs font-bold text-amber-900">
+            Calculando golpes de juego...
+          </div>
+        </div>
+
+        <button onclick="startNewRoundFromEmpty()" class="w-full py-3.5 rounded-2xl bg-emerald-700 text-white font-black text-sm shadow-md active:scale-[0.99]">
+          🚀 Empezar Nueva Ronda
+        </button>
+
+        <button onclick="switchTab('rounds')" class="text-xs font-bold text-slate-500 underline">
+          Configurar mi hándicap o añadir/editar campos →
+        </button>
+      </div>
+
+      <!-- CONTENIDO DE JUEGO -->
+      <div id="activePlayContainer" class="space-y-3.5">
+        <!-- Banner Ronda Activa -->
+        <div class="bg-slate-900 text-white px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-2">
+          <div class="truncate">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="roundStatusPill" class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-600 text-white">En juego</span>
+              <span id="roundHcpPill" class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-slate-700 text-amber-300">HCP Juego: +22</span>
+            </div>
+            <div id="activeCourseLabel" class="text-sm font-black truncate mt-0.5">Cargando...</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="text-right mr-0.5">
+              <div class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Golpe</div>
+              <div id="shotCounter" class="text-sm font-black text-amber-400">#1</div>
+            </div>
+            <button onclick="toggleRoundStatus()" id="closeRoundBtn" class="px-2.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] leading-tight">
+              Finalizar<br/>Ronda
+            </button>
+          </div>
+        </div>
+
+        <!-- 1. PALOS -->
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-600">1. Palo</span>
+            <span id="selectedClubLabel" class="text-xs font-black text-slate-900 bg-slate-200 px-2 py-0.5 rounded">7i</span>
+          </div>
+          <div id="clubGrid" class="grid grid-cols-5 gap-1.5"></div>
+        </div>
+
+        <!-- OPCIÓN SOLO PARA DRIVER: SALIDA EN CALLE (FAIRWAY HIT) -->
+        <div id="driverFairwayBox" class="hidden bg-emerald-50/80 p-3 rounded-2xl border-2 border-emerald-300 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-black text-emerald-950">🏌️ Salida en calle (Driver)</div>
+            <div class="text-[10px] font-semibold text-emerald-800">Solo disponible al seleccionar Dr</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="setDriverFairway(true)" id="fw-yes" class="px-3.5 py-2 rounded-xl border-2 border-slate-300 font-black text-xs bg-white text-slate-700">
+              SÍ (Calle)
+            </button>
+            <button onclick="setDriverFairway(false)" id="fw-no" class="px-3.5 py-2 rounded-xl border-2 border-slate-300 font-black text-xs bg-white text-slate-700">
+              NO
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. CALIDAD DEL IMPACTO (BUENO vs MALO) -->
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-600">2. Resultado del golpe</span>
+            <span id="qualityHintBadge" class="text-[10px] font-bold text-emerald-700">Cuenta para media de distancia</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="selectQuality('good')" id="qual-good" class="py-2.5 rounded-xl border-2 border-slate-300 bg-white font-black text-sm qual-selected-good">
+              ✓ Bueno (Media)
+            </button>
+            <button onclick="selectQuality('miss')" id="qual-miss" class="py-2.5 rounded-xl border-2 border-slate-300 bg-white font-black text-sm text-slate-700">
+              ✕ Malo (Solo suma golpe)
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. DISTANCIA (SOLO ACTIVA SI EL TIRO ES BUENO) -->
+        <div id="distanceCard" class="bg-white p-3 rounded-2xl border-2 border-slate-200 shadow-sm">
+          <div class="flex justify-between items-center mb-1.5">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-600">3. Distancia del golpe</span>
+            <span id="distSourceBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">Reloj / Manual</span>
+          </div>
+
+          <div id="missDistanceNotice" class="hidden bg-red-50 border border-red-200 text-red-800 rounded-xl px-3 py-2 text-xs font-bold mb-2">
+            Tiro marcado como <strong>Malo</strong>: la distancia se ignora para no ensuciar las medias del palo, pero el golpe suma en el hoyo.
+          </div>
+
+          <div id="distanceControlsWrap">
+            <div class="flex items-center gap-2">
+              <button onclick="adjustDist(-5)" class="w-11 h-12 rounded-xl bg-slate-100 border-2 border-slate-300 font-black text-base active:bg-slate-200">-5</button>
+              <div class="relative flex-1">
+                <input id="distanceInput" type="number" inputmode="numeric" placeholder="0"
+                  oninput="onManualDistInput()"
+                  class="w-full h-12 text-center text-3xl font-black bg-slate-50 border-2 border-slate-300 rounded-xl focus:outline-none focus:border-slate-900" />
+                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400">m</span>
+              </div>
+              <button onclick="adjustDist(5)" class="w-11 h-12 rounded-xl bg-slate-100 border-2 border-slate-300 font-black text-base active:bg-slate-200">+5</button>
+            </div>
+
+            <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <button onclick="handleRealGpsPoint()" id="gpsBtn" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-extrabold text-slate-800 flex items-center justify-center gap-1.5 active:scale-[0.99]">
+                <span id="gpsBtnIcon">📍</span>
+                <span id="gpsBtnText">1. Marcar salida GPS</span>
+              </button>
+              <button onclick="clearDistance()" class="py-2.5 px-2.5 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100">Limpiar</button>
+            </div>
+            <div id="gpsStatus" class="hidden mt-1.5 text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200"></div>
+          </div>
+        </div>
+
+        <!-- 4. PENALIZACIÓN EN ESTE GOLPE -->
+        <div class="bg-white p-3 rounded-2xl border-2 border-slate-200 shadow-sm flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-700">4. Penalización (Agua / OB / Perdida)</div>
+            <div class="text-[10px] font-semibold text-slate-400">Suma golpes extra al hoyo automáticamente</div>
+          </div>
+          <div class="flex gap-1.5 shrink-0">
+            <button onclick="setShotPenalty(0)" id="pen-0" class="w-10 h-9 rounded-xl border-2 border-slate-300 font-black text-xs pill-active">0</button>
+            <button onclick="setShotPenalty(1)" id="pen-1" class="w-10 h-9 rounded-xl border-2 border-slate-300 font-black text-xs bg-white text-slate-700">+1</button>
+            <button onclick="setShotPenalty(2)" id="pen-2" class="w-10 h-9 rounded-xl border-2 border-slate-300 font-black text-xs bg-white text-slate-700">+2</button>
+          </div>
+        </div>
+
+        <!-- BOTONES ACCION -->
+        <div class="grid grid-cols-5 gap-2">
+          <button onclick="saveShot()" id="saveBtn" class="col-span-3 py-3.5 rounded-2xl bg-emerald-700 text-white font-black text-base tracking-wide shadow-md active:scale-[0.99]">
+            GUARDAR GOLPE
+          </button>
+          <button onclick="openHoleCloseModal()" class="col-span-2 py-3.5 rounded-2xl bg-slate-900 text-white font-black text-xs tracking-wide shadow-md active:scale-[0.99] flex flex-col items-center justify-center leading-tight">
+            <span>🏁 CERRAR HOYO</span>
+            <span class="text-[10px] font-semibold text-slate-300">Rápido / Tarjeta</span>
+          </button>
+        </div>
+
+        <!-- GOLPES DEL HOYO -->
+        <div class="pt-1">
+          <div class="flex justify-between items-center mb-1.5">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Golpes en Hoyo <span id="listHoleNum">1</span></span>
+            <span id="holeSummaryBadge" class="text-[11px] font-bold text-slate-500">Sin cerrar</span>
+          </div>
+          <div id="holeShotsList" class="space-y-1.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 2: ESTADÍSTICAS -->
+    <section id="view-stats" class="hidden p-3.5 space-y-4">
+
+      <div class="bg-slate-200 p-1 rounded-2xl grid grid-cols-2 gap-1">
+        <button onclick="setStatsScope('round')" id="scope-round" class="py-2.5 rounded-xl text-xs font-black pill-active transition">
+          ⛳ Esta Ronda
+        </button>
+        <button onclick="setStatsScope('all')" id="scope-all" class="py-2.5 rounded-xl text-xs font-black text-slate-700 transition">
+          🌍 Todas las Rondas
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between px-1">
+        <span id="statsContextLabel" class="text-xs font-extrabold text-slate-600 truncate">Ronda actual</span>
+        <span id="statsHolesCountBadge" class="text-[11px] font-black px-2 py-0.5 rounded bg-slate-200 text-slate-800">0 hoyos</span>
+      </div>
+
+      <!-- Bloque Resultado: Stableford vs Scratch vs Neto -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-slate-900 text-white p-2.5 rounded-2xl text-center shadow-sm">
+          <div class="text-[10px] font-extrabold uppercase text-amber-300">Stableford</div>
+          <div id="statStbTotal" class="text-2xl font-black text-white mt-0.5">—</div>
+          <div id="statStbSub" class="text-[10px] font-bold text-slate-400">pts totales</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-2xl border-2 border-slate-200 text-center">
+          <div class="text-[10px] font-extrabold uppercase text-slate-500">Scratch</div>
+          <div id="statScratchTotal" class="text-2xl font-black text-slate-900 mt-0.5">—</div>
+          <div id="statScratchSub" class="text-[10px] font-bold text-slate-400">vs Par: —</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-2xl border-2 border-slate-200 text-center">
+          <div class="text-[10px] font-extrabold uppercase text-slate-500">Neto (HCP)</div>
+          <div id="statNetTotal" class="text-2xl font-black text-emerald-700 mt-0.5">—</div>
+          <div id="statNetSub" class="text-[10px] font-bold text-slate-400">vs Par: —</div>
+        </div>
+      </div>
+
+      <!-- KPIs Técnicos: % Calles (Driver), % GIR, Putts, App, Penalizaciones -->
+      <div class="grid grid-cols-2 gap-2">
+        <div class="bg-white p-2.5 rounded-2xl border-2 border-slate-200 text-center">
+          <div class="text-[10px] font-extrabold uppercase text-slate-500">% Calles (Driver)</div>
+          <div id="statFirPct" class="text-xl font-black text-emerald-700 mt-0.5">—</div>
+          <div id="statFirSub" class="text-[10px] font-bold text-slate-400">0/0 salidas Dr</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-2xl border-2 border-slate-200 text-center">
+          <div class="text-[10px] font-extrabold uppercase text-slate-500">% GIR</div>
+          <div id="statGirPct" class="text-xl font-black text-emerald-700 mt-0.5">—</div>
+          <div id="statGirSub" class="text-[10px] font-bold text-slate-400">0/0 hoyos</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-white p-2.5 rounded-2xl border-2 border-slate-200 text-center">
+          <div class="text-[10px] font-extrabold uppercase text-slate-500">Putts / Hoyo</div>
+          <div id="statPuttsAvg" class="text-xl font-black text-slate-900 mt-0.5">—</div>
+          <div id="statPuttsTotal" class="text-[10px] font-bold text-slate-400">0 totales</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-2xl border-2 border-slate-200 text-center">
+          <div class="text-[10px] font-extrabold uppercase text-slate-500">App / Hoyo</div>
+          <div id="statAppAvg" class="text-xl font-black text-amber-600 mt-0.5">—</div>
+          <div id="statUpDown" class="text-[10px] font-bold text-slate-400">Recup: —</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-2xl border-2 border-slate-200 text-center">
+          <div class="text-[10px] font-extrabold uppercase text-slate-500">Penalizaciones</div>
+          <div id="statPenTotal" class="text-xl font-black text-red-700 mt-0.5">0</div>
+          <div id="statPenSub" class="text-[10px] font-bold text-slate-400">golpes extra</div>
+        </div>
+      </div>
+
+      <!-- Distribución de Resultados: Scratch vs Con Hándicap -->
+      <div class="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-sm">
+        <div class="px-3.5 py-2.5 bg-slate-100 border-b border-slate-200 flex justify-between items-center">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Resultados por Hoyo</span>
+          <span class="text-[10px] font-bold text-slate-500">Scratch vs Con HCP</span>
+        </div>
+        <div class="p-3">
+          <div class="grid grid-cols-3 text-[11px] font-extrabold uppercase text-slate-400 pb-1.5 border-b border-slate-100">
+            <span>Resultado</span>
+            <span class="text-center">Scratch</span>
+            <span class="text-center text-emerald-700">Con HCP</span>
+          </div>
+          <div id="scoreDistTable" class="divide-y divide-slate-100 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Tabla de Distancia por Palo (Solo tiros buenos) -->
+      <div class="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-sm">
+        <div class="px-3.5 py-2.5 bg-slate-100 border-b border-slate-200 flex justify-between items-center">
+          <span id="clubStatsTitle" class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Distancias por Palo</span>
+          <span class="text-[10px] font-black px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Solo tiros buenos</span>
+        </div>
+        <div id="clubStatsTable" class="divide-y divide-slate-100"></div>
+      </div>
+
+      <!-- Tarjeta Hoyo a Hoyo -->
+      <div id="holeCardSection" class="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-sm">
+        <div class="px-3.5 py-2.5 bg-slate-100 border-b border-slate-200 flex justify-between items-center">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Tarjeta de la Ronda</span>
+          <span id="totalRoundScore" class="text-xs font-black text-slate-900">0 pts</span>
+        </div>
+        <div id="holeCardTable" class="divide-y divide-slate-100 text-xs"></div>
+      </div>
+
+    </section>
+
+    <!-- VISTA 3: RONDAS Y CAMPOS -->
+    <section id="view-rounds" class="hidden p-3.5 space-y-4">
+
+      <div class="bg-white p-4 rounded-2xl border-2 border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Mi Hándicap Exacto</div>
+          <div class="text-[11px] text-slate-400">Calcula golpes extra según Slope y CR</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="exactHcpInput" type="number" step="0.1" value="22.0"
+            class="w-20 px-2.5 py-2 rounded-xl border-2 border-slate-300 font-black text-center text-base" />
+          <button onclick="saveExactHcp()" class="px-3 py-2 rounded-xl bg-emerald-700 text-white font-black text-xs">
+            Guardar
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border-2 border-slate-200 space-y-3">
+        <div class="flex justify-between items-center">
+          <h2 class="text-base font-black">Nueva Ronda</h2>
+          <button onclick="toggleNewCourseForm()" class="text-xs font-black text-emerald-700 underline">
+            + Añadir campo
+          </button>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">Selecciona Campo</label>
+          <select id="courseSelect" onchange="updateNewRoundPreview()"
+            class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-300 font-bold text-sm bg-white"></select>
+        </div>
+
+        <div id="newRoundHcpPreview" class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs font-bold text-amber-900">
+          Golpes de juego calculados: —
+        </div>
+
+        <button onclick="startNewRound()" class="w-full py-3 rounded-xl bg-slate-900 text-white font-black text-sm">
+          ⛳ Empezar Ronda en este Campo
+        </button>
+      </div>
+
+      <div id="newCourseForm" class="hidden bg-white p-4 rounded-2xl border-2 border-slate-900 space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 id="courseFormTitle" class="text-sm font-black">Alta de Campo (18 hoyos)</h3>
+          <button onclick="toggleNewCourseForm(false)" class="text-xs font-bold text-slate-500">✕ Cerrar</button>
+        </div>
+        <input type="hidden" id="editCourseId" value="" />
+        <input id="cNameInput" type="text" placeholder="Nombre (ej. La Dehesa - Amarillas)"
+          class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-extrabold uppercase text-slate-500">Slope</label>
+            <input id="cSlopeInput" type="number" value="130"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-black" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-extrabold uppercase text-slate-500">Course Rating (CR)</label>
+            <input id="cCrInput" type="number" step="0.1" value="71.5"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-black" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+            Pares de los 18 hoyos (separados por coma)
+          </label>
+          <input id="cParsInput" type="text" value="4,5,4,4,3,4,5,3,4,4,3,5,3,4,4,4,5,4"
+            class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+            Metros de los 18 hoyos (separados por coma)
+          </label>
+          <input id="cDistInput" type="text" value="382,459,301,302,146,373,478,172,349,403,182,471,150,387,286,376,476,270"
+            class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+            Hándicap de cada hoyo / Stroke Index (1 al 18)
+          </label>
+          <input id="cSiInput" type="text" value="5,9,13,15,17,3,7,11,1,4,14,6,18,2,16,8,12,10"
+            class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold" />
+        </div>
+        <button onclick="saveCourseForm()" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white font-black text-xs">
+          Guardar Campo
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden">
+        <div class="px-3.5 py-2.5 bg-slate-100 border-b border-slate-200 flex justify-between items-center">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Campos Disponibles (<span id="coursesCountLabel">0</span>)</span>
+          <span class="text-[10px] font-bold text-slate-500">Editar metros/tarjeta</span>
+        </div>
+        <div id="coursesList" class="divide-y divide-slate-100 max-h-60 overflow-y-auto"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden">
+        <div class="px-3.5 py-2.5 bg-slate-100 border-b border-slate-200 flex justify-between items-center">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Mis Rondas</span>
+          <button onclick="switchTab('stats'); setStatsScope('all');" class="text-[11px] font-black text-emerald-700 underline">
+            Ver stats globales →
+          </button>
+        </div>
+        <div id="roundsList" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL CIERRE DE HOYO (SOPORTA MODO GOLPE A GOLPE Y MODO TARJETA RÁPIDA) -->
+  <div id="holeCloseModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end justify-center overflow-y-auto">
+    <div class="bg-white w-full max-w-md rounded-t-3xl p-4 pb-7 space-y-3 shadow-2xl border-t-2 border-slate-200 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <div>
+          <span id="modalHoleHcpSub" class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">456 m · HCP 15 · +1 golpe</span>
+          <h3 class="text-lg font-black text-slate-900">Cerrar Hoyo <span id="modalHoleNum">1</span> (<span id="modalHolePar">P5</span>)</h3>
+        </div>
+        <button onclick="closeHoleModal()" class="w-8 h-8 rounded-full bg-slate-100 font-black text-slate-600">✕</button>
+      </div>
+
+      <!-- SELECTOR DE GOLPES TOTALES DEL HOYO (INCLUYE PENALIZACIONES) -->
+      <div class="bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+        <div class="flex justify-between items-center mb-1.5">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Golpes totales del hoyo</span>
+          <span id="modalScoreModeHint" class="text-[10px] font-bold text-emerald-700">Modo rápido (sin tiros)</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="adjustModalScore(-1)" class="w-11 h-10 rounded-xl bg-white border-2 border-slate-300 font-black text-lg active:bg-slate-200">−</button>
+          <div class="text-center">
+            <span id="modalScoreDisplay" class="text-3xl font-black text-slate-900">5</span>
+            <span id="modalScoreDiffLabel" class="ml-1.5 text-xs font-extrabold px-2 py-0.5 rounded bg-slate-200 text-slate-800">Par</span>
+          </div>
+          <button onclick="adjustModalScore(1)" class="w-11 h-10 rounded-xl bg-white border-2 border-slate-300 font-black text-lg active:bg-slate-200">+</button>
+        </div>
+      </div>
+
+      <!-- SALIDA EN CALLE (DRIVER) EN MODO RÁPIDO (VISIBLE EN PAR 4 Y PAR 5) -->
+      <div id="modalDriverFwRow" class="bg-emerald-50/70 p-2.5 rounded-2xl border border-emerald-200 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-xs font-extrabold text-emerald-950">🏌️ Salida en calle (Driver)</div>
+          <div class="text-[10px] font-semibold text-emerald-800">Para estadística % Calles si no usaste Dr arriba</div>
+        </div>
+        <div class="flex gap-1">
+          <button onclick="setModalFairway(true)" id="mfw-yes" class="px-2.5 py-1.5 rounded-xl border-2 border-slate-300 font-black text-[11px] bg-white text-slate-700">SÍ</button>
+          <button onclick="setModalFairway(false)" id="mfw-no" class="px-2.5 py-1.5 rounded-xl border-2 border-slate-300 font-black text-[11px] bg-white text-slate-700">NO</button>
+          <button onclick="setModalFairway(null)" id="mfw-na" class="px-2.5 py-1.5 rounded-xl border-2 border-slate-900 font-black text-[11px] pill-active">Sin Dr</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex justify-between items-center mb-1">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Putts realizados</span>
+          <span class="text-[11px] font-bold text-slate-400">En green</span>
+        </div>
+        <div class="grid grid-cols-5 gap-2">
+          <button onclick="setModalPutts(0)" id="putt-0" class="putt-btn py-2 rounded-xl border-2 border-slate-300 font-black text-sm">0</button>
+          <button onclick="setModalPutts(1)" id="putt-1" class="putt-btn py-2 rounded-xl border-2 border-slate-300 font-black text-sm">1</button>
+          <button onclick="setModalPutts(2)" id="putt-2" class="putt-btn py-2 rounded-xl border-2 border-slate-300 font-black text-sm pill-active">2</button>
+          <button onclick="setModalPutts(3)" id="putt-3" class="putt-btn py-2 rounded-xl border-2 border-slate-300 font-black text-sm">3</button>
+          <button onclick="setModalPutts(4)" id="putt-4" class="putt-btn py-2 rounded-xl border-2 border-slate-300 font-black text-sm">4+</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <span class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Approaches</span>
+          <div class="grid grid-cols-4 gap-1">
+            <button onclick="setModalApp(0)" id="app-0" class="app-btn py-2 rounded-xl border-2 border-slate-300 font-black text-xs pill-active">0</button>
+            <button onclick="setModalApp(1)" id="app-1" class="app-btn py-2 rounded-xl border-2 border-slate-300 font-black text-xs">1</button>
+            <button onclick="setModalApp(2)" id="app-2" class="app-btn py-2 rounded-xl border-2 border-slate-300 font-black text-xs">2</button>
+            <button onclick="setModalApp(3)" id="app-3" class="app-btn py-2 rounded-xl border-2 border-slate-300 font-black text-xs">3+</button>
+          </div>
+        </div>
+        <div>
+          <span class="block text-xs font-extrabold uppercase tracking-wider text-red-700 mb-1">Penalizaciones</span>
+          <div class="grid grid-cols-4 gap-1">
+            <button onclick="setModalPen(0)" id="mpen-0" class="mpen-btn py-2 rounded-xl border-2 border-slate-300 font-black text-xs pill-active">0</button>
+            <button onclick="setModalPen(1)" id="mpen-1" class="mpen-btn py-2 rounded-xl border-2 border-slate-300 font-black text-xs">+1</button>
+            <button onclick="setModalPen(2)" id="mpen-2" class="mpen-btn py-2 rounded-xl border-2 border-slate-300 font-black text-xs">+2</button>
+            <button onclick="setModalPen(3)" id="mpen-3" class="mpen-btn py-2 rounded-xl border-2 border-slate-300 font-black text-xs">+3</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 p-2.5 rounded-2xl border border-slate-200 flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Green en Regulación (GIR)</div>
+          <div id="girAutoHint" class="text-[11px] font-semibold text-slate-500">Calculado según Par y Putts</div>
+        </div>
+        <div class="flex gap-1.5">
+          <button onclick="setModalGir(true)" id="gir-yes" class="px-4 py-2 rounded-xl border-2 border-slate-300 font-black text-xs bg-white">SÍ</button>
+          <button onclick="setModalGir(false)" id="gir-no" class="px-4 py-2 rounded-xl border-2 border-slate-300 font-black text-xs bg-white">NO</button>
+        </div>
+      </div>
+
+      <div id="modalScorePreview" class="bg-slate-900 text-white px-3.5 py-2.5 rounded-2xl flex items-center justify-between text-xs font-bold">
+        <span>Scratch: 5</span>
+        <span>Neto: 4</span>
+        <span class="text-amber-400 font-black">3 pts Stableford</span>
+      </div>
+
+      <button onclick="confirmHoleClose()" class="w-full py-3.5 rounded-2xl bg-emerald-700 text-white font-black text-sm tracking-wide shadow-md">
+        GUARDAR HOYO Y PASAR AL SIGUIENTE →
+      </button>
+    </div>
+  </div>
+
+  <!-- BARRA DE NAVEGACIÓN INFERIOR -->
+  <nav class="fixed bottom-0 inset-x-0 bg-white border-t-2 border-slate-200 z-30">
+    <div class="max-w-md mx-auto grid grid-cols-3">
+      <button onclick="switchTab('play')" id="tab-play" class="py-2.5 flex flex-col items-center text-slate-900 font-black border-t-4 border-slate-900">
+        <span class="text-base">⛳</span>
+        <span class="text-[11px]">En el Campo</span>
+      </button>
+      <button onclick="switchTab('stats')" id="tab-stats" class="py-2.5 flex flex-col items-center text-slate-400 font-bold border-t-4 border-transparent">
+        <span class="text-base">📊</span>
+        <span class="text-[11px]">Estadísticas</span>
+      </button>
+      <button onclick="switchTab('rounds')" id="tab-rounds" class="py-2.5 flex flex-col items-center text-slate-400 font-bold border-t-4 border-transparent">
+        <span class="text-base">📋</span>
+        <span class="text-[11px]">Rondas</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const CLUBS = ['Dr', '3W', '5W', '5i', '6i', '7i', '8i', '9i', 'PW', '52°', '54°', '56°', '60°', 'Putt'];
+
+    let state = {
+      exactHcp: 22.0,
+      courses: [],
+      activeRound: null,
+      hole: 1,
+      holePars: {},
+      selectedClub: '7i',
+      driverFairway: true,
+      quality: 'good',
+      shotPenalty: 0,
+      source: 'watch',
+      gpsStart: null,
+      gpsCurrent: null,
+      shots: [],
+      holeStats: {},
+      statsScope: 'round',
+      modalScore: 4,
+      modalScoreManual: false,
+      modalFairway: null,
+      modalPutts: 2,
+      modalApp: 0,
+      modalPen: 0,
+      modalGir: true
+    };
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    function getOfflineQueue() {
+      return JSON.parse(localStorage.getItem('golf_offline_queue') || '[]');
+    }
+    function saveOfflineQueue(q) {
+      localStorage.setItem('golf_offline_queue', JSON.stringify(q));
+      updateSyncBadge();
+    }
+
+    function updateSyncBadge() {
+      const q = getOfflineQueue();
+      const badge = document.getElementById('syncBadge');
+      const dot = document.getElementById('syncDot');
+      const text = document.getElementById('syncText');
+      if (q.length > 0) {
+        badge.className = 'shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-full bg-amber-50 border border-amber-300 text-amber-800 text-[10px] font-bold';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+        text.textContent = `Cola (${q.length})`;
+      } else {
+        badge.className = 'shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-[10px] font-bold';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-600';
+        text.textContent = 'Online';
+      }
+    }
+
+    async function flushOfflineQueue() {
+      const q = getOfflineQueue();
+      if (q.length === 0) return;
+      const remaining = [];
+      for (const item of q) {
+        try {
+          const res = await fetch(item.url, {
+            method: item.method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(item.body)
+          });
+          if (!res.ok) remaining.push(item);
+        } catch (e) {
+          remaining.push(item);
+        }
+      }
+      saveOfflineQueue(remaining);
+    }
+
+    async function apiPost(url, body = {}) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        if (!res.ok) throw new Error('HTTP error');
+        return await res.json();
+      } catch (e) {
+        const q = getOfflineQueue();
+        q.push({ url, method: 'POST', body });
+        saveOfflineQueue(q);
+        return null;
+      }
+    }
+
+    function uuid() {
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = Math.random() * 16 | 0;
+        return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+      });
+    }
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = deg => deg * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function computePlayingHcpJS(exactHcp, slope, cr, parTotal) {
+      return Math.round(exactHcp * (slope / 113.0) + (cr - parTotal));
+    }
+
+    function strokesForHoleJS(playingHcp, si) {
+      if (playingHcp >= 0) {
+        const base = Math.floor(playingHcp / 18);
+        const rem = playingHcp % 18;
+        return base + (si <= rem ? 1 : 0);
+      } else {
+        const absH = Math.abs(playingHcp);
+        const base = Math.floor(absH / 18);
+        const rem = absH % 18;
+        return -(base + (si > (18 - rem) ? 1 : 0));
+      }
+    }
+
+    function getHoleMeta(holeNum) {
+      const rnd = state.activeRound;
+      if (!rnd) return { par: 4, distance: 350, si: holeNum, strokes: 0 };
+      const par = state.holePars[holeNum] || rnd.pars[holeNum - 1] || 4;
+      const distance = (rnd.distances && rnd.distances[holeNum - 1]) ? rnd.distances[holeNum - 1] : 350;
+      const si = rnd.stroke_indexes[holeNum - 1] || holeNum;
+      const strokes = rnd.strokes_per_hole[holeNum - 1] ?? strokesForHoleJS(rnd.playing_hcp, si);
+      return { par, distance, si, strokes };
+    }
+
+    function setPlayViewState(hasRound) {
+      document.getElementById('noActiveRoundCard').classList.toggle('hidden', hasRound);
+      document.getElementById('activePlayContainer').classList.toggle('hidden', !hasRound);
+      if (!hasRound) {
+        document.getElementById('holeDisplay').textContent = '—';
+        document.getElementById('holeParPill').textContent = 'P—';
+        document.getElementById('holeDistPill').textContent = '— m';
+        const hcpBadge = document.getElementById('holeHcpInfo');
+        hcpBadge.textContent = 'Sin ronda activa';
+        hcpBadge.className = 'mt-1 text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-300 px-2.5 py-0.5 rounded-full leading-tight';
+        document.getElementById('emptyStateHcp').textContent = state.exactHcp.toFixed(1);
+        updateEmptyRoundPreview();
+      }
+    }
+
+    function renderClubs() {
+      const grid = document.getElementById('clubGrid');
+      grid.innerHTML = CLUBS.map(club => `
+        <button onclick="selectClub('${club}')" id="club-${club}"
+          class="club-btn h-11 rounded-xl border-2 border-slate-300 bg-white font-black text-xs text-slate-800 ${state.selectedClub === club ? 'club-selected' : ''}">
+          ${club}
+        </button>
+      `).join('');
+    }
+
+    function setDriverFairway(isHit) {
+      state.driverFairway = isHit;
+      document.getElementById('fw-yes').className =
+        `px-3.5 py-2 rounded-xl border-2 border-slate-300 font-black text-xs ${isHit ? 'gir-yes' : 'bg-white text-slate-700'}`;
+      document.getElementById('fw-no').className =
+        `px-3.5 py-2 rounded-xl border-2 border-slate-300 font-black text-xs ${!isHit ? 'gir-no' : 'bg-white text-slate-700'}`;
+    }
+
+    function setShotPenalty(pen) {
+      state.shotPenalty = pen;
+      [0, 1, 2].forEach(n => {
+        const el = document.getElementById(`pen-${n}`);
+        if (n === pen) {
+          el.className = n === 0
+            ? 'w-10 h-9 rounded-xl border-2 border-slate-900 font-black text-xs pill-active'
+            : 'w-10 h-9 rounded-xl border-2 border-red-700 font-black text-xs pen-active';
+        } else {
+          el.className = 'w-10 h-9 rounded-xl border-2 border-slate-300 font-black text-xs bg-white text-slate-700';
+        }
+      });
+    }
+
+    function selectClub(club) {
+      state.selectedClub = club;
+      document.getElementById('selectedClubLabel').textContent = club;
+      renderClubs();
+
+      const fwBox = document.getElementById('driverFairwayBox');
+      if (club === 'Dr') {
+        fwBox.classList.remove('hidden');
+        setDriverFairway(state.driverFairway);
+      } else {
+        fwBox.classList.add('hidden');
+      }
+
+      if (club === 'Putt') {
+        document.getElementById('distanceInput').value = '';
+      }
+    }
+
+    function changeHole(delta) {
+      if (!state.activeRound) return;
+      state.hole = Math.max(1, Math.min(18, state.hole + delta));
+      state.gpsStart = null;
+      resetGpsUi();
+      updateHeaderAndList();
+    }
+
+    function adjustDist(delta) {
+      const input = document.getElementById('distanceInput');
+      const val = Math.max(0, (parseInt(input.value, 10) || 0) + delta);
+      input.value = val || '';
+      state.source = 'watch';
+      updateSourceBadge();
+    }
+
+    function onManualDistInput() {
+      state.source = 'watch';
+      updateSourceBadge();
+    }
+
+    function clearDistance() {
+      document.getElementById('distanceInput').value = '';
+      state.gpsStart = null;
+      state.gpsCurrent = null;
+      state.source = 'watch';
+      resetGpsUi();
+      updateSourceBadge();
+    }
+
+    function updateSourceBadge() {
+      const badge = document.getElementById('distSourceBadge');
+      if (state.source === 'gps') {
+        badge.textContent = 'GPS Medido';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200';
+      } else {
+        badge.textContent = 'Reloj / Manual';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200';
+      }
+    }
+
+    function resetGpsUi() {
+      const btn = document.getElementById('gpsBtn');
+      btn.className = 'flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-extrabold text-slate-800 flex items-center justify-center gap-1.5 active:scale-[0.99]';
+      document.getElementById('gpsBtnIcon').textContent = '📍';
+      document.getElementById('gpsBtnText').textContent = '1. Marcar salida GPS';
+      document.getElementById('gpsStatus').classList.add('hidden');
+    }
+
+    function handleRealGpsPoint() {
+      if (!navigator.geolocation) {
+        alert('Tu navegador no soporta GPS o requiere HTTPS.');
+        return;
+      }
+      const btn = document.getElementById('gpsBtn');
+      const btnText = document.getElementById('gpsBtnText');
+      const status = document.getElementById('gpsStatus');
+      btnText.textContent = 'Obteniendo satélite...';
+
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          state.gpsCurrent = { lat: latitude, lon: longitude, acc: Math.round(accuracy) };
+
+          if (!state.gpsStart) {
+            state.gpsStart = state.gpsCurrent;
+            btn.className = 'flex-1 py-2.5 px-3 rounded-xl bg-amber-500 border-2 border-amber-600 text-xs font-black text-slate-950 flex items-center justify-center gap-1.5 active:scale-[0.99]';
+            document.getElementById('gpsBtnIcon').textContent = '🏁';
+            btnText.textContent = '2. Marcar llegada bola GPS';
+            status.classList.remove('hidden');
+            status.textContent = `Salida fijada (±${Math.round(accuracy)}m). Camina a la bola y pulsa "2. Marcar llegada bola GPS".`;
+          } else {
+            const meters = haversineMeters(state.gpsStart.lat, state.gpsStart.lon, latitude, longitude);
+            document.getElementById('distanceInput').value = meters;
+            state.source = 'gps';
+            updateSourceBadge();
+            status.classList.remove('hidden');
+            status.textContent = `✓ Distancia GPS cargada: ${meters}m (±${Math.round(accuracy)}m). Ya puedes pulsar GUARDAR GOLPE.`;
+            state.gpsStart = null;
+            btn.className = 'flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-extrabold text-slate-800 flex items-center justify-center gap-1.5 active:scale-[0.99]';
+            document.getElementById('gpsBtnIcon').textContent = '📍';
+            btnText.textContent = '1. Marcar salida GPS';
+          }
+        },
+        err => {
+          resetGpsUi();
+          alert('No se pudo obtener ubicación GPS. Asegúrate de abrir la web por HTTPS y dar permiso de ubicación en Safari.');
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    function selectQuality(q) {
+      state.quality = q;
+      const gBtn = document.getElementById('qual-good');
+      const mBtn = document.getElementById('qual-miss');
+      const hint = document.getElementById('qualityHintBadge');
+      const missNotice = document.getElementById('missDistanceNotice');
+      const distWrap = document.getElementById('distanceControlsWrap');
+
+      if (q === 'good') {
+        gBtn.className = 'py-2.5 rounded-xl border-2 border-slate-300 bg-white font-black text-sm qual-selected-good';
+        mBtn.className = 'py-2.5 rounded-xl border-2 border-slate-300 bg-white font-black text-sm text-slate-700';
+        hint.textContent = 'Cuenta para media de distancia';
+        hint.className = 'text-[10px] font-bold text-emerald-700';
+        missNotice.classList.add('hidden');
+        distWrap.classList.remove('opacity-40', 'pointer-events-none');
+      } else {
+        gBtn.className = 'py-2.5 rounded-xl border-2 border-slate-300 bg-white font-black text-sm text-slate-700';
+        mBtn.className = 'py-2.5 rounded-xl border-2 border-slate-300 bg-white font-black text-sm qual-selected-miss';
+        hint.textContent = 'Ignora distancia en medias';
+        hint.className = 'text-[10px] font-bold text-red-700';
+        missNotice.classList.remove('hidden');
+        distWrap.classList.add('opacity-40', 'pointer-events-none');
+        clearDistance();
+      }
+    }
+
+    async function saveShot() {
+      if (!state.activeRound) return;
+      const holeShots = state.shots.filter(s => s.hole === state.hole);
+      const rawDist = parseInt(document.getElementById('distanceInput').value, 10) || null;
+      const distVal = state.quality === 'good' ? rawDist : null;
+      const fwVal = state.selectedClub === 'Dr' ? state.driverFairway : null;
+
+      const shotObj = {
+        client_uuid: uuid(),
+        round_id: state.activeRound.id,
+        hole: state.hole,
+        shot_number: holeShots.length + 1,
+        club: state.selectedClub,
+        distance_m: distVal,
+        source: state.source,
+        lat: state.gpsCurrent ? state.gpsCurrent.lat : null,
+        lon: state.gpsCurrent ? state.gpsCurrent.lon : null,
+        accuracy_m: state.gpsCurrent ? state.gpsCurrent.acc : null,
+        quality: state.quality,
+        fairway_hit: fwVal,
+        penalty_strokes: state.shotPenalty
+      };
+
+      state.shots.push(shotObj);
+      await apiPost('/api/shots', shotObj);
+
+      const wasPutt = state.selectedClub === 'Putt';
+      clearDistance();
+      setShotPenalty(0);
+      selectQuality('good');
+      updateHeaderAndList();
+
+      const btn = document.getElementById('saveBtn');
+      btn.textContent = '✓ GUARDADO';
+      setTimeout(() => { btn.textContent = 'GUARDAR GOLPE'; }, 700);
+
+      if (wasPutt) {
+        setTimeout(() => openHoleCloseModal(), 250);
+      }
+    }
+
+    async function deleteShot(clientUuid) {
+      state.shots = state.shots.filter(s => s.client_uuid !== clientUuid);
+      updateHeaderAndList();
+      try {
+        await fetch(`/api/shots/${clientUuid}`, { method: 'DELETE' });
+      } catch (e) {}
+    }
+
+    function updateRoundBanner() {
+      const rnd = state.activeRound;
+      if (!rnd) return;
+      const pill = document.getElementById('roundStatusPill');
+      const hcpPill = document.getElementById('roundHcpPill');
+      const btn = document.getElementById('closeRoundBtn');
+
+      const sign = rnd.playing_hcp >= 0 ? '+' : '';
+      hcpPill.textContent = `HCP ${rnd.exact_hcp} → ${sign}${rnd.playing_hcp} golpes`;
+
+      if (rnd.status === 'closed') {
+        pill.textContent = 'Cerrada';
+        pill.className = 'text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-slate-600 text-slate-200';
+        btn.innerHTML = 'Reabrir<br/>Ronda';
+        btn.className = 'px-2.5 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-black text-[11px] leading-tight';
+      } else {
+        pill.textContent = 'En juego';
+        pill.className = 'text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-600 text-white';
+        btn.innerHTML = 'Finalizar<br/>Ronda';
+        btn.className = 'px-2.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] leading-tight';
+      }
+    }
+
+    async function toggleRoundStatus() {
+      if (!state.activeRound) return;
+      if (state.activeRound.status === 'active') {
+        await apiPost(`/api/rounds/${state.activeRound.id}/close`);
+        state.activeRound.status = 'closed';
+        updateRoundBanner();
+        setStatsScope('round');
+        switchTab('stats');
+      } else {
+        await apiPost(`/api/rounds/${state.activeRound.id}/reopen`);
+        state.activeRound.status = 'active';
+        updateRoundBanner();
+      }
+    }
+
+    function getHoleTotalStrokesFromShots(holeShots) {
+      return holeShots.reduce((acc, s) => acc + 1 + (s.penalty_strokes || 0), 0);
+    }
+
+    function updateHeaderAndList() {
+      if (!state.activeRound) {
+        setPlayViewState(false);
+        return;
+      }
+      setPlayViewState(true);
+
+      const meta = getHoleMeta(state.hole);
+      document.getElementById('holeDisplay').textContent = state.hole;
+      document.getElementById('listHoleNum').textContent = state.hole;
+
+      document.getElementById('holeParPill').textContent = `P${meta.par}`;
+      document.getElementById('holeDistPill').textContent = `${meta.distance} m`;
+
+      const hcpBadge = document.getElementById('holeHcpInfo');
+      const strokeLabel = meta.strokes > 0 ? `+${meta.strokes} golpe${meta.strokes > 1 ? 's' : ''}` : (meta.strokes < 0 ? `${meta.strokes} golpe` : '0 golpes');
+      hcpBadge.textContent = `HCP ${meta.si} · ${strokeLabel}`;
+      hcpBadge.className = meta.strokes > 0
+        ? 'mt-1 text-[10px] font-black text-amber-900 bg-amber-100 border border-amber-300 px-2.5 py-0.5 rounded-full leading-tight'
+        : 'mt-1 text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-300 px-2.5 py-0.5 rounded-full leading-tight';
+
+      updateRoundBanner();
+
+      const holeShots = state.shots.filter(s => s.hole === state.hole);
+      const currentStrokeCount = getHoleTotalStrokesFromShots(holeShots);
+      document.getElementById('shotCounter').textContent = `#${currentStrokeCount + 1}`;
+
+      const closed = state.holeStats[state.hole];
+      const badge = document.getElementById('holeSummaryBadge');
+      if (closed) {
+        badge.textContent = `${closed.score} golpes (${closed.stableford_pts} pts) · ${closed.gir ? 'GIR ✓' : 'No GIR'}`;
+        badge.className = 'text-[11px] font-black text-emerald-700';
+      } else {
+        badge.textContent = currentStrokeCount > 0 ? `${currentStrokeCount} golpe(s) acum.` : 'Hoyo abierto';
+        badge.className = 'text-[11px] font-bold text-slate-400';
+      }
+
+      const list = document.getElementById('holeShotsList');
+      if (holeShots.length === 0) {
+        list.innerHTML = `<div class="text-xs text-slate-400 italic py-2">Sin golpes registrados en este hoyo (puedes cerrarlo directo con 🏁 CERRAR HOYO).</div>`;
+        return;
+      }
+
+      list.innerHTML = holeShots.slice().reverse().map(s => {
+        const isGood = s.quality === 'good';
+        const qBadge = isGood
+          ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">Bueno</span>'
+          : '<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 font-bold text-[10px]">Malo</span>';
+
+        const fwBadge = (s.club === 'Dr' && s.fairway_hit !== null && s.fairway_hit !== undefined)
+          ? (s.fairway_hit
+              ? '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px]">Calle ✓</span>'
+              : '<span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 font-bold text-[10px]">Fuera calle</span>')
+          : '';
+
+        const penBadge = (s.penalty_strokes && s.penalty_strokes > 0)
+          ? `<span class="px-1.5 py-0.5 rounded bg-red-700 text-white font-black text-[10px]">+${s.penalty_strokes} Pen.</span>`
+          : '';
+
+        return `
+          <div class="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs gap-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-black text-slate-400">#${s.shot_number}</span>
+              <span class="font-black text-slate-900 bg-slate-100 px-2 py-0.5 rounded">${s.club}</span>
+              <span class="font-extrabold text-slate-700">${(isGood && s.distance_m) ? s.distance_m + 'm' : '—'}</span>
+              ${fwBadge}
+              ${penBadge}
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${qBadge}
+              <button onclick="deleteShot('${s.client_uuid}')" class="text-slate-400 hover:text-red-600 font-black px-1">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openHoleCloseModal() {
+      if (!state.activeRound) return;
+      const meta = getHoleMeta(state.hole);
+      const holeShots = state.shots.filter(s => s.hole === state.hole);
+      const existing = state.holeStats[state.hole];
+      const hasShots = holeShots.length > 0;
+
+      document.getElementById('modalHoleNum').textContent = state.hole;
+      document.getElementById('modalHolePar').textContent = `P${meta.par}`;
+      const strokeLabel = meta.strokes > 0 ? `+${meta.strokes} golpe${meta.strokes > 1 ? 's' : ''}` : '0 golpes extra';
+      document.getElementById('modalHoleHcpSub').textContent = `${meta.distance} m · HCP ${meta.si} · ${strokeLabel}`;
+
+      const shotsPenalties = holeShots.reduce((acc, s) => acc + (s.penalty_strokes || 0), 0);
+      const putts = existing ? existing.putts : (holeShots.filter(s => s.club === 'Putt').length || 2);
+      const app = existing ? existing.approaches : holeShots.filter(s => ['PW', '52°', '54°', '56°', '60°'].includes(s.club) && (s.distance_m || 999) <= 55).length;
+      const pen = existing ? (existing.penalties || 0) : shotsPenalties;
+
+      setModalPutts(Math.min(4, putts), false);
+      setModalApp(Math.min(3, app), false);
+      setModalPen(Math.min(3, pen), false);
+
+      if (existing) {
+        state.modalScore = existing.score;
+        state.modalScoreManual = !hasShots;
+        document.getElementById('modalScoreModeHint').textContent = hasShots ? 'Calculado de golpes (editable)' : 'Tarjeta rápida (editable)';
+      } else if (hasShots) {
+        const nonPuttSwings = holeShots.filter(s => s.club !== 'Putt').length;
+        state.modalScore = Math.max(1, nonPuttSwings + state.modalPutts + state.modalPen);
+        state.modalScoreManual = false;
+        document.getElementById('modalScoreModeHint').textContent = 'Auto desde golpes guardados';
+      } else {
+        state.modalScore = meta.par + state.modalPen;
+        state.modalScoreManual = true;
+        document.getElementById('modalScoreModeHint').textContent = 'Modo rápido (sin tiros previos)';
+      }
+
+      const fwRow = document.getElementById('modalDriverFwRow');
+      const drShot = holeShots.find(s => s.club === 'Dr' && s.fairway_hit !== null && s.fairway_hit !== undefined);
+      if (meta.par >= 4) {
+        fwRow.classList.remove('hidden');
+        if (drShot) {
+          setModalFairway(Boolean(drShot.fairway_hit));
+        } else if (existing && existing.fairway_hit !== null && existing.fairway_hit !== undefined) {
+          setModalFairway(Boolean(existing.fairway_hit));
+        } else {
+          setModalFairway(null);
+        }
+      } else {
+        fwRow.classList.add('hidden');
+        setModalFairway(null);
+      }
+
+      if (existing) {
+        setModalGir(Boolean(existing.gir), 'Guardado previamente');
+      } else {
+        recalcAutoGir();
+      }
+      updateModalScorePreview();
+      document.getElementById('holeCloseModal').classList.remove('hidden');
+    }
+
+    function closeHoleModal() {
+      document.getElementById('holeCloseModal').classList.add('hidden');
+    }
+
+    function adjustModalScore(delta) {
+      state.modalScore = Math.max(1, Math.min(15, state.modalScore + delta));
+      state.modalScoreManual = true;
+      document.getElementById('modalScoreModeHint').textContent = 'Ajustado manualmente';
+      recalcAutoGir();
+      updateModalScorePreview();
+    }
+
+    function setModalFairway(val) {
+      state.modalFairway = val;
+      document.getElementById('mfw-yes').className =
+        `px-2.5 py-1.5 rounded-xl border-2 border-slate-300 font-black text-[11px] ${val === true ? 'gir-yes' : 'bg-white text-slate-700'}`;
+      document.getElementById('mfw-no').className =
+        `px-2.5 py-1.5 rounded-xl border-2 border-slate-300 font-black text-[11px] ${val === false ? 'gir-no' : 'bg-white text-slate-700'}`;
+      document.getElementById('mfw-na').className =
+        `px-2.5 py-1.5 rounded-xl border-2 border-slate-300 font-black text-[11px] ${val === null ? 'pill-active' : 'bg-white text-slate-700'}`;
+    }
+
+    function setModalPutts(val, recalc = true) {
+      state.modalPutts = val;
+      [0, 1, 2, 3, 4].forEach(n => {
+        document.getElementById(`putt-${n}`).className =
+          `putt-btn py-2 rounded-xl border-2 border-slate-300 font-black text-sm ${n === val ? 'pill-active' : 'bg-white text-slate-800'}`;
+      });
+      if (!state.modalScoreManual) {
+        const holeShots = state.shots.filter(s => s.hole === state.hole);
+        const nonPuttSwings = holeShots.filter(s => s.club !== 'Putt').length;
+        state.modalScore = Math.max(1, nonPuttSwings + state.modalPutts + state.modalPen);
+      } else if (state.modalScore < state.modalPutts + 1) {
+        state.modalScore = state.modalPutts + 1;
+      }
+      if (recalc) recalcAutoGir();
+      updateModalScorePreview();
+    }
+
+    function setModalApp(val, recalc = true) {
+      state.modalApp = val;
+      [0, 1, 2, 3].forEach(n => {
+        document.getElementById(`app-${n}`).className =
+          `app-btn py-2 rounded-xl border-2 border-slate-300 font-black text-xs ${n === val ? 'pill-active' : 'bg-white text-slate-800'}`;
+      });
+      if (recalc) recalcAutoGir();
+    }
+
+    function setModalPen(val, recalc = true) {
+      const prevPen = state.modalPen;
+      state.modalPen = val;
+      [0, 1, 2, 3].forEach(n => {
+        const el = document.getElementById(`mpen-${n}`);
+        if (n === val) {
+          el.className = n === 0
+            ? 'mpen-btn py-2 rounded-xl border-2 border-slate-900 font-black text-xs pill-active'
+            : 'mpen-btn py-2 rounded-xl border-2 border-red-700 font-black text-xs pen-active';
+        } else {
+          el.className = 'mpen-btn py-2 rounded-xl border-2 border-slate-300 font-black text-xs bg-white text-slate-800';
+        }
+      });
+
+      if (!state.modalScoreManual) {
+        const holeShots = state.shots.filter(s => s.hole === state.hole);
+        const nonPuttSwings = holeShots.filter(s => s.club !== 'Putt').length;
+        state.modalScore = Math.max(1, nonPuttSwings + state.modalPutts + state.modalPen);
+      } else {
+        state.modalScore = Math.max(1, state.modalScore + (val - prevPen));
+      }
+
+      if (recalc) recalcAutoGir();
+      updateModalScorePreview();
+    }
+
+    function recalcAutoGir() {
+      const meta = getHoleMeta(state.hole);
+      const totalScore = state.modalScore;
+      const strokesToGreen = Math.max(1, totalScore - state.modalPutts);
+      const isGir = strokesToGreen <= (meta.par - 2);
+      setModalGir(isGir, `Auto: ${strokesToGreen} golpe(s) a green en P${meta.par}`);
+    }
+
+    function setModalGir(isYes, hintText = 'Ajustado manualmente') {
+      state.modalGir = isYes;
+      document.getElementById('gir-yes').className = `px-4 py-2 rounded-xl border-2 border-slate-300 font-black text-xs ${isYes ? 'gir-yes' : 'bg-white text-slate-700'}`;
+      document.getElementById('gir-no').className = `px-4 py-2 rounded-xl border-2 border-slate-300 font-black text-xs ${!isYes ? 'gir-no' : 'bg-white text-slate-700'}`;
+      document.getElementById('girAutoHint').textContent = hintText;
+    }
+
+    function scoreDiffLabelText(diff) {
+      if (diff <= -2) return 'Eagle+';
+      if (diff === -1) return 'Birdie';
+      if (diff === 0) return 'Par';
+      if (diff === 1) return 'Bogey';
+      if (diff === 2) return 'Doble Bogey';
+      return `+${diff}`;
+    }
+
+    function updateModalScorePreview() {
+      const meta = getHoleMeta(state.hole);
+      const score = state.modalScore;
+      const diff = score - meta.par;
+      const net = score - meta.strokes;
+      const pts = Math.max(0, 2 - (net - meta.par));
+
+      document.getElementById('modalScoreDisplay').textContent = score;
+      const diffEl = document.getElementById('modalScoreDiffLabel');
+      diffEl.textContent = scoreDiffLabelText(diff);
+      if (diff < 0) {
+        diffEl.className = 'ml-1.5 text-xs font-black px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+      } else if (diff === 0) {
+        diffEl.className = 'ml-1.5 text-xs font-black px-2 py-0.5 rounded bg-slate-200 text-slate-800';
+      } else {
+        diffEl.className = 'ml-1.5 text-xs font-black px-2 py-0.5 rounded bg-amber-100 text-amber-900';
+      }
+
+      document.getElementById('modalScorePreview').innerHTML = `
+        <span>Scratch: <strong>${score}</strong> (P${meta.par})</span>
+        <span>Neto: <strong>${net}</strong></span>
+        <span class="text-amber-400 font-black">${pts} pts Stableford</span>
+      `;
+    }
+
+    async function confirmHoleClose() {
+      if (!state.activeRound) return;
+      const meta = getHoleMeta(state.hole);
+      const score = state.modalScore;
+      const stbPts = Math.max(0, 2 - ((score - meta.strokes) - meta.par));
+
+      const statPayload = {
+        round_id: state.activeRound.id,
+        hole: state.hole,
+        par: meta.par,
+        gir: state.modalGir,
+        fairway_hit: state.modalFairway,
+        putts: state.modalPutts,
+        approaches: state.modalApp,
+        penalties: state.modalPen,
+        score
+      };
+
+      state.holeStats[state.hole] = {
+        ...statPayload,
+        stroke_index: meta.si,
+        strokes_received: meta.strokes,
+        stableford_pts: stbPts
+      };
+      await apiPost('/api/hole-stats', statPayload);
+
+      closeHoleModal();
+      if (state.hole < 18) changeHole(1);
+      else updateHeaderAndList();
+    }
+
+    function setStatsScope(scope) {
+      state.statsScope = scope;
+      document.getElementById('scope-round').className =
+        `py-2.5 rounded-xl text-xs font-black transition ${scope === 'round' ? 'pill-active' : 'text-slate-700'}`;
+      document.getElementById('scope-all').className =
+        `py-2.5 rounded-xl text-xs font-black transition ${scope === 'all' ? 'pill-active' : 'text-slate-700'}`;
+      renderStats();
+    }
+
+    function fmtVsPar(diff) {
+      if (diff === 0) return 'Al Par (E)';
+      return diff > 0 ? `+${diff}` : `${diff}`;
+    }
+
+    async function renderStats() {
+      const isRoundScope = state.statsScope === 'round';
+      const rnd = state.activeRound;
+
+      if (isRoundScope && !rnd) {
+        document.getElementById('statsContextLabel').textContent = 'Sin ronda activa';
+        document.getElementById('statsHolesCountBadge').textContent = '0 hoyos';
+        document.getElementById('statStbTotal').textContent = '—';
+        document.getElementById('statScratchTotal').textContent = '—';
+        document.getElementById('statNetTotal').textContent = '—';
+        document.getElementById('statFirPct').textContent = '—';
+        document.getElementById('statGirPct').textContent = '—';
+        document.getElementById('statPuttsAvg').textContent = '—';
+        document.getElementById('statAppAvg').textContent = '—';
+        document.getElementById('statPenTotal').textContent = '0';
+        document.getElementById('scoreDistTable').innerHTML =
+          `<div class="py-4 text-center text-slate-400 font-semibold">No hay ninguna ronda activa.</div>`;
+        document.getElementById('clubStatsTable').innerHTML =
+          `<div class="p-4 text-center text-xs text-slate-400 font-semibold">Empieza una ronda para ver estadísticas.</div>`;
+        document.getElementById('holeCardTable').innerHTML =
+          `<div class="p-4 text-center text-slate-400 font-semibold">Sin tarjeta activa.</div>`;
+        return;
+      }
+
+      const url = isRoundScope && rnd
+        ? `/api/stats/summary?round_id=${rnd.id}`
+        : `/api/stats/summary`;
+
+      document.getElementById('statsContextLabel').textContent = isRoundScope && rnd
+        ? `${rnd.course_name} (HCP Juego +${rnd.playing_hcp})`
+        : 'Acumulado de todas las rondas';
+      document.getElementById('clubStatsTitle').textContent = isRoundScope
+        ? 'Distancias por Palo (Esta Ronda)'
+        : 'Distancias por Palo (Todas las Rondas)';
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        const ov = data.overview;
+
+        document.getElementById('statsHolesCountBadge').textContent = `${ov.holes_count} hoyos`;
+
+        if (ov.holes_count > 0) {
+          document.getElementById('statStbTotal').textContent = `${ov.stableford_total}`;
+          document.getElementById('statStbSub').textContent = isRoundScope
+            ? `pts (${ov.stableford_avg_18} proy. 18h)`
+            : `pts (${ov.stableford_avg_18} media/18h)`;
+          document.getElementById('statScratchTotal').textContent = `${ov.score_total}`;
+          document.getElementById('statScratchSub').textContent = fmtVsPar(ov.scratch_vs_par);
+          document.getElementById('statNetTotal').textContent = `${ov.net_score_total}`;
+          document.getElementById('statNetSub').textContent = fmtVsPar(ov.net_vs_par);
+        } else {
+          document.getElementById('statStbTotal').textContent = '—';
+          document.getElementById('statScratchTotal').textContent = '—';
+          document.getElementById('statNetTotal').textContent = '—';
+        }
+
+        document.getElementById('statFirPct').textContent = ov.fir_pct !== null ? `${Math.round(ov.fir_pct)}%` : '—';
+        document.getElementById('statFirSub').textContent = `${ov.fir_hit}/${ov.fir_total} salidas Dr`;
+
+        document.getElementById('statGirPct').textContent = ov.gir_pct !== null ? `${Math.round(ov.gir_pct)}%` : '—';
+        document.getElementById('statGirSub').textContent = `${ov.gir_count}/${ov.holes_count} hoyos`;
+
+        document.getElementById('statPuttsAvg').textContent = ov.putts_avg !== null ? ov.putts_avg.toFixed(1) : '—';
+        document.getElementById('statPuttsTotal').textContent = `${ov.putts_total} totales`;
+        document.getElementById('statAppAvg').textContent = ov.approaches_avg !== null ? ov.approaches_avg.toFixed(1) : '—';
+        document.getElementById('statUpDown').textContent = ov.up_down_pct !== null ? `Recup: ${Math.round(ov.up_down_pct)}%` : 'Recup: —';
+        document.getElementById('statPenTotal').textContent = `${ov.penalties_total || 0}`;
+
+        const rowsSpec = [
+          { key: 'eagle_or_better', label: 'Eagle o mejor', color: 'text-amber-600' },
+          { key: 'birdie', label: 'Birdie', color: 'text-emerald-700' },
+          { key: 'par', label: 'Par', color: 'text-slate-900' },
+          { key: 'bogey', label: 'Bogey', color: 'text-blue-700' },
+          { key: 'double_bogey', label: 'Doble Bogey', color: 'text-orange-600' },
+          { key: 'triple_plus', label: 'Triple Bogey +', color: 'text-red-600' },
+        ];
+        const sDist = data.scratch_distribution;
+        const nDist = data.net_distribution;
+        document.getElementById('scoreDistTable').innerHTML = rowsSpec.map(item => `
+          <div class="py-2 grid grid-cols-3 items-center">
+            <span class="font-extrabold ${item.color}">${item.label}</span>
+            <span class="text-center font-black text-slate-800">${sDist[item.key]}</span>
+            <span class="text-center font-black text-emerald-800 bg-emerald-50 rounded py-0.5">${nDist[item.key]}</span>
+          </div>
+        `).join('');
+
+        const clubTable = document.getElementById('clubStatsTable');
+        const map = {};
+        data.clubs.forEach(c => map[c.club] = c);
+        const ordered = CLUBS.filter(c => c !== 'Putt' && map[c]);
+
+        if (ordered.length === 0) {
+          clubTable.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 font-semibold">No hay tiros buenos con distancia registrada aún.</div>`;
+        } else {
+          clubTable.innerHTML = ordered.map(c => {
+            const st = map[c];
+            return `
+              <div class="px-3.5 py-2.5 flex items-center justify-between">
+                <div>
+                  <span class="font-black text-sm text-slate-900">${c}</span>
+                  <span class="ml-2 text-xs font-semibold text-slate-400">${st.count} tiro${st.count > 1 ? 's' : ''} bueno${st.count > 1 ? 's' : ''}</span>
+                </div>
+                <div class="text-right">
+                  <span class="font-black text-base text-slate-900">${Math.round(st.avg_m)}m</span>
+                  <span class="block text-[10px] font-bold text-slate-400">Rango ${st.min_m}–${st.max_m}m</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const holeSection = document.getElementById('holeCardSection');
+        if (!isRoundScope) {
+          holeSection.classList.add('hidden');
+        } else {
+          holeSection.classList.remove('hidden');
+          document.getElementById('totalRoundScore').textContent =
+            ov.holes_count > 0 ? `${ov.stableford_total} pts · ${ov.score_total} golpes` : '0 pts';
+          const cardTable = document.getElementById('holeCardTable');
+          cardTable.innerHTML = data.holes.length === 0
+            ? `<div class="p-4 text-center text-slate-400 font-semibold">Cierra hoyos durante la ronda para ver la tarjeta.</div>`
+            : data.holes.map(h => `
+              <div class="px-3 py-2.5 flex items-center justify-between gap-1">
+                <div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-black text-slate-900">H${h.hole}</span>
+                    <span class="text-[11px] font-bold text-slate-500">P${h.par}</span>
+                    <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900">
+                      +${h.strokes_received}
+                    </span>
+                    ${h.fairway_hit === 1 ? `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-sky-100 text-sky-800">Calle ✓</span>` : ''}
+                    ${h.fairway_hit === 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-orange-100 text-orange-800">Fuera</span>` : ''}
+                    ${h.penalties > 0 ? `<span class="text-[10px] font-black px-1.5 py-0.2 rounded bg-red-100 text-red-700">+${h.penalties} pen</span>` : ''}
+                  </div>
+                  <div class="text-[10px] text-slate-400 font-semibold">
+                    ${h.gir ? 'GIR ✓' : 'No GIR'} · ${h.approaches} App · ${h.putts} Putts
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <div class="text-right">
+                    <div class="font-black text-slate-900 text-sm">${h.score} <span class="text-[10px] font-bold text-slate-400">(Neto ${h.score - h.strokes_received})</span></div>
+                  </div>
+                  <span class="px-2 py-1 rounded-lg bg-slate-900 text-amber-400 font-black text-xs min-w-[44px] text-center">
+                    ${h.stableford_pts} pt${h.stableford_pts === 1 ? '' : 's'}
+                  </span>
+                </div>
+              </div>
+            `).join('');
+        }
+      } catch (e) {
+        document.getElementById('clubStatsTable').innerHTML =
+          `<div class="p-4 text-center text-xs text-slate-400">Sin conexión con el servidor.</div>`;
+      }
+    }
+
+    async function loadSettingsAndCourses() {
+      try {
+        const [sRes, cRes] = await Promise.all([fetch('/api/settings'), fetch('/api/courses')]);
+        const sData = await sRes.json();
+        state.exactHcp = sData.exact_hcp;
+        document.getElementById('exactHcpInput').value = state.exactHcp.toFixed(1);
+        document.getElementById('emptyStateHcp').textContent = state.exactHcp.toFixed(1);
+
+        state.courses = await cRes.json();
+        const optionsHtml = state.courses.map(c => `
+          <option value="${c.id}">${c.name} (Par ${c.par_total} · ${c.distance_total}m · Slope ${c.slope})</option>
+        `).join('');
+
+        document.getElementById('courseSelect').innerHTML = optionsHtml;
+        document.getElementById('emptyCourseSelect').innerHTML = optionsHtml;
+        document.getElementById('coursesCountLabel').textContent = state.courses.length;
+
+        renderCoursesList();
+        updateNewRoundPreview();
+        updateEmptyRoundPreview();
+      } catch (e) {}
+    }
+
+    function renderCoursesList() {
+      const list = document.getElementById('coursesList');
+      list.innerHTML = state.courses.map(c => {
+        const playing = computePlayingHcpJS(state.exactHcp, c.slope, c.course_rating, c.par_total);
+        return `
+          <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+            <div>
+              <div class="font-black text-slate-900">${c.name}</div>
+              <div class="text-[11px] text-slate-500">
+                Par ${c.par_total} · ${c.distance_total}m · Slope ${c.slope} · CR ${c.course_rating} · <strong class="text-amber-800">HCP +${playing}</strong>
+              </div>
+            </div>
+            <button onclick="openEditCourseForm(${c.id})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-300 font-black text-[11px] text-slate-700 shrink-0">
+              ✏️ Editar
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function saveExactHcp() {
+      const val = parseFloat(document.getElementById('exactHcpInput').value);
+      if (isNaN(val)) return;
+      const res = await apiPost('/api/settings', { exact_hcp: val });
+      if (res) {
+        state.exactHcp = res.exact_hcp;
+        document.getElementById('emptyStateHcp').textContent = state.exactHcp.toFixed(1);
+        renderCoursesList();
+        updateNewRoundPreview();
+        updateEmptyRoundPreview();
+        alert(`Hándicap exacto actualizado a ${state.exactHcp}`);
+      }
+    }
+
+    function formatPreviewText(course) {
+      const playing = computePlayingHcpJS(state.exactHcp, course.slope, course.course_rating, course.par_total);
+      const base = Math.floor(Math.abs(playing) / 18);
+      const rem = Math.abs(playing) % 18;
+      return `HCP Juego: <strong>${playing >= 0 ? '+' : ''}${playing} golpes</strong> (${base} golpe/hoyo + 1 extra en los ${rem} hoyos más difíciles)`;
+    }
+
+    function updateNewRoundPreview() {
+      const cid = Number(document.getElementById('courseSelect').value);
+      const course = state.courses.find(c => c.id === cid);
+      if (course) {
+        document.getElementById('newRoundHcpPreview').innerHTML = formatPreviewText(course);
+      }
+    }
+
+    function updateEmptyRoundPreview() {
+      const cid = Number(document.getElementById('emptyCourseSelect').value);
+      const course = state.courses.find(c => c.id === cid);
+      if (course) {
+        document.getElementById('emptyRoundPreview').innerHTML = formatPreviewText(course);
+      }
+    }
+
+    function toggleNewCourseForm(forceOpen = null) {
+      const form = document.getElementById('newCourseForm');
+      if (forceOpen === false) {
+        form.classList.add('hidden');
+        return;
+      }
+      document.getElementById('editCourseId').value = '';
+      document.getElementById('courseFormTitle').textContent = 'Alta de Campo (18 hoyos)';
+      document.getElementById('cNameInput').value = '';
+      document.getElementById('cSlopeInput').value = '130';
+      document.getElementById('cCrInput').value = '71.5';
+      document.getElementById('cParsInput').value = '4,5,4,4,3,4,5,3,4,4,3,5,3,4,4,4,5,4';
+      document.getElementById('cDistInput').value = '382,459,301,302,146,373,478,172,349,403,182,471,150,387,286,376,476,270';
+      document.getElementById('cSiInput').value = '5,9,13,15,17,3,7,11,1,4,14,6,18,2,16,8,12,10';
+      form.classList.toggle('hidden');
+    }
+
+    function openEditCourseForm(courseId) {
+      const c = state.courses.find(item => item.id === courseId);
+      if (!c) return;
+      document.getElementById('editCourseId').value = String(c.id);
+      document.getElementById('courseFormTitle').textContent = `Editar Campo: ${c.name}`;
+      document.getElementById('cNameInput').value = c.name;
+      document.getElementById('cSlopeInput').value = c.slope;
+      document.getElementById('cCrInput').value = c.course_rating;
+      document.getElementById('cParsInput').value = c.pars.join(',');
+      document.getElementById('cDistInput').value = c.distances.join(',');
+      document.getElementById('cSiInput').value = c.stroke_indexes.join(',');
+      document.getElementById('newCourseForm').classList.remove('hidden');
+      document.getElementById('newCourseForm').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function saveCourseForm() {
+      const editId = document.getElementById('editCourseId').value;
+      const name = document.getElementById('cNameInput').value.trim();
+      const slope = parseInt(document.getElementById('cSlopeInput').value, 10) || 113;
+      const cr = parseFloat(document.getElementById('cCrInput').value) || 72.0;
+      const pars = document.getElementById('cParsInput').value.split(',').map(x => parseInt(x.trim(), 10));
+      const distances = document.getElementById('cDistInput').value.split(',').map(x => parseInt(x.trim(), 10));
+      const sis = document.getElementById('cSiInput').value.split(',').map(x => parseInt(x.trim(), 10));
+
+      if (!name || pars.length !== 18 || distances.length !== 18 || sis.length !== 18 || pars.some(isNaN) || distances.some(isNaN) || sis.some(isNaN)) {
+        alert('Revisa que el nombre esté relleno y que haya exactamente 18 pares, 18 distancias en metros y 18 índices de hándicap.');
+        return;
+      }
+
+      const url = editId ? `/api/courses/${editId}` : '/api/courses';
+      const method = editId ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, tee_name: 'Amarillas', slope, course_rating: cr, pars, distances, stroke_indexes: sis })
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.detail || 'Error al guardar el campo');
+        return;
+      }
+      const saved = await res.json();
+      toggleNewCourseForm(false);
+      await loadSettingsAndCourses();
+      document.getElementById('courseSelect').value = String(saved.id);
+      document.getElementById('emptyCourseSelect').value = String(saved.id);
+      updateNewRoundPreview();
+      updateEmptyRoundPreview();
+    }
+
+    async function loadRoundsList() {
+      const list = document.getElementById('roundsList');
+      try {
+        const res = await fetch('/api/rounds');
+        const rounds = await res.json();
+        if (rounds.length === 0) {
+          list.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 font-semibold">No hay rondas guardadas. Empieza una arriba.</div>`;
+          return;
+        }
+        list.innerHTML = rounds.map(r => {
+          const isCurrent = state.activeRound && r.id === state.activeRound.id;
+          const isClosed = r.status === 'closed';
+          return `
+            <div class="px-3.5 py-3 flex items-center justify-between gap-2 ${isCurrent ? 'bg-emerald-50/60' : ''}">
+              <button onclick="selectRound(${r.id}, 'play')" class="flex-1 text-left">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-black text-sm text-slate-900">${r.course_name}</span>
+                  <span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${isClosed ? 'bg-slate-200 text-slate-700' : 'bg-emerald-100 text-emerald-800'}">
+                    ${isClosed ? 'Cerrada' : 'Activa'}
+                  </span>
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5">
+                  ${r.round_date} · HCP +${r.playing_hcp} · ${r.holes_closed}h · <strong>${r.total_stableford} pts</strong> (${r.total_score} golpes)
+                </div>
+              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="selectRound(${r.id}, 'stats')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-black text-[11px]">
+                  📊 Stats
+                </button>
+                <button onclick="removeRound(${r.id}, '${r.course_name.replace(/'/g, "\'")}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 font-black text-[11px]">
+                  ✕
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {}
+    }
+
+    async function removeRound(roundId, name) {
+      if (!confirm(`¿Eliminar la ronda "${name}" y todos sus golpes?`)) return;
+      await fetch(`/api/rounds/${roundId}`, { method: 'DELETE' });
+      if (state.activeRound && state.activeRound.id === roundId) {
+        localStorage.removeItem('golf_active_round_id');
+        state.activeRound = null;
+        state.shots = [];
+        state.holeStats = {};
+        await initApp();
+      }
+      loadRoundsList();
+    }
+
+    async function selectRound(roundId, targetTab = 'play') {
+      const res = await fetch(`/api/rounds/${roundId}`);
+      if (!res.ok) {
+        localStorage.removeItem('golf_active_round_id');
+        state.activeRound = null;
+        setPlayViewState(false);
+        return;
+      }
+      const data = await res.json();
+      state.activeRound = data.round;
+      state.shots = data.shots;
+      state.holeStats = {};
+      state.holePars = {};
+
+      data.round.pars.forEach((p, idx) => {
+        state.holePars[idx + 1] = p;
+      });
+      data.hole_stats.forEach(h => {
+        state.holeStats[h.hole] = h;
+        state.holePars[h.hole] = h.par;
+      });
+
+      localStorage.setItem('golf_active_round_id', String(roundId));
+      document.getElementById('activeCourseLabel').textContent = `${data.round.course_name} (${data.round.round_date})`;
+      updateHeaderAndList();
+      if (targetTab === 'stats') {
+        setStatsScope('round');
+      }
+      switchTab(targetTab);
+    }
+
+    async function startNewRoundWithCourseId(cid) {
+      const created = await apiPost('/api/rounds', {
+        course_id: cid || null,
+        exact_hcp: state.exactHcp
+      });
+      if (created && created.id) {
+        state.hole = 1;
+        await selectRound(created.id, 'play');
+      }
+    }
+
+    async function startNewRound() {
+      const cid = Number(document.getElementById('courseSelect').value);
+      await startNewRoundWithCourseId(cid);
+    }
+
+    async function startNewRoundFromEmpty() {
+      const cid = Number(document.getElementById('emptyCourseSelect').value);
+      await startNewRoundWithCourseId(cid);
+    }
+
+    function switchTab(tab) {
+      ['play', 'stats', 'rounds'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.className = 'py-2.5 flex flex-col items-center text-slate-900 font-black border-t-4 border-slate-900';
+        } else {
+          btn.className = 'py-2.5 flex flex-col items-center text-slate-400 font-bold border-t-4 border-transparent';
+        }
+      });
+      if (tab === 'stats') renderStats();
+      if (tab === 'rounds') {
+        loadSettingsAndCourses();
+        loadRoundsList();
+      }
+    }
+
+    async function initApp() {
+      renderClubs();
+      selectClub('7i');
+      selectQuality('good');
+      setShotPenalty(0);
+      updateSyncBadge();
+      await flushOfflineQueue();
+      await loadSettingsAndCourses();
+
+      const savedId = localStorage.getItem('golf_active_round_id');
+      try {
+        const res = await fetch('/api/rounds');
+        const rounds = await res.json();
+        if (rounds.length === 0) {
+          localStorage.removeItem('golf_active_round_id');
+          state.activeRound = null;
+          state.shots = [];
+          state.holeStats = {};
+          setPlayViewState(false);
+        } else if (savedId && rounds.some(r => r.id === Number(savedId))) {
+          await selectRound(Number(savedId), 'play');
+        } else {
+          await selectRound(rounds[0].id, 'play');
+        }
+      } catch (e) {
+        setPlayViewState(false);
+      }
+    }
+
+    window.addEventListener('online', flushOfflineQueue);
+    initApp();
+  </script>
+</body>
+</html>

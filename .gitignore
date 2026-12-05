@@ -1,7 +1,9 @@
-.DS_Store
-*.xcodeproj/
-DerivedData/
-build/
-*.ipa
-*.xcarchive
+data/
+*.db
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+__pycache__/
+*.pyc
 .env
+.DS_Store
