@@ -1,0 +1,49 @@
+name: golf-caddy
+
+services:
+  golf-caddy:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: golf-caddy-app
+    restart: unless-stopped
+    ports:
+      # Mantener en 127.0.0.1 salvo acceso por LAN; el tráfico público entra por cloudflared.
+      - "${BIND_IP:-127.0.0.1}:${APP_PORT:-8095}:8000"
+    volumes:
+      - ./frontend:/app/frontend:ro
+      - ./data:/app/data
+    environment:
+      - DB_PATH=${DB_PATH:-/app/data/golf.db}
+      - TZ=${TZ:-Europe/Madrid}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [frontend]
+    security_opt:
+      - no-new-privileges:true
+
+  # Túnel exclusivo de Golf Caddy, gestionado desde Zero Trust en Cloudflare.
+  # NO comparte redes, volúmenes ni tokens con otros proyectos Docker.
+  # Se arranca automáticamente si CLOUDFLARE_TUNNEL_TOKEN tiene valor en .env (o con --profile public).
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: golf-caddy-tunnel
+    profiles: [public]
+    restart: unless-stopped
+    init: true
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      golf-caddy:
+        condition: service_healthy
+    networks: [frontend]
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  # Red privada del proyecto: solo contiene golf-caddy y su túnel cloudflared.
+  frontend:
