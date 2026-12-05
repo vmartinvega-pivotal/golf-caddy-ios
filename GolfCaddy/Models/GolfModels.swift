@@ -534,14 +534,78 @@ struct ClubStatDTO: Codable, Identifiable {
     let min_distance_m: Double?
 }
 
+struct FairwayClubStatDTO: Codable, Identifiable {
+    var id: String { club }
+    let club: String
+    let attempts: Int
+    let hits: Int
+    let fir_pct: Double?
+}
+
+struct ParTypeStatDTO: Codable, Identifiable {
+    var id: Int { par }
+    let par: Int
+    let holes_count: Int
+    let avg_score: Double?
+    let avg_vs_par: Double?
+    let putts_total: Int
+    let putts_avg: Double?
+    let approaches_total: Int
+    let approaches_avg: Double?
+    let gir_pct: Double?
+}
+
+struct CourseStatSummaryDTO: Codable, Identifiable {
+    var id: String { "\(course_id ?? -1)-\(course_name)" }
+    let course_id: Int?
+    let course_name: String
+    let rounds_count: Int
+    let holes_count: Int
+    let avg_strokes_round: Double?
+    let best_strokes_round: Int?
+    let avg_stableford_round: Double?
+    let fir_pct: Double?
+    let gir_pct: Double?
+    let putts_avg: Double?
+    let approaches_avg: Double?
+    let penalties_per_round: Double?
+}
+
+struct ScoreDistributionDTO: Codable {
+    let eagle_or_better: Int?
+    let birdie: Int?
+    let par: Int?
+    let bogey: Int?
+    let double_bogey: Int?
+    let triple_plus: Int?
+}
+
 struct StatsOverviewDTO: Codable {
     let total_rounds: Int?
     let total_shots: Int?
+    let total_holes: Int?
     let fairway_pct: Double?
+    let fairway_hits: Int?
+    let fairway_attempts: Int?
     let driver_fairway_pct: Double?
     let driver_holes_count: Int?
+    let fairway_by_club: [FairwayClubStatDTO]?
     let gir_pct: Double?
+    let gir_count: Int?
+    let up_down_pct: Double?
+    let penalties_total: Int?
+    let penalties_per_round: Double?
+    let putts_total: Int?
     let avg_putts_per_hole: Double?
+    let approaches_total: Int?
+    let avg_approaches_per_hole: Double?
+    let stableford_avg_18: Double?
+    let scratch_vs_par: Int?
+    let net_vs_par: Int?
+    let by_par: [ParTypeStatDTO]?
+    let by_course: [CourseStatSummaryDTO]?
+    let scratch_distribution: ScoreDistributionDTO?
+    let net_distribution: ScoreDistributionDTO?
     let clubs: [ClubStatDTO]?
 }
 

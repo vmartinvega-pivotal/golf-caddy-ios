@@ -180,8 +180,9 @@ final class APIClient {
         _ = try await sendRaw(req)
     }
 
-    func fetchStats() async throws -> StatsOverviewDTO {
-        let req = try buildRequest(path: "/api/stats")
+    func fetchStats(courseId: Int? = nil) async throws -> StatsOverviewDTO {
+        let path = courseId != nil ? "/api/stats?course_id=\(courseId!)" : "/api/stats"
+        let req = try buildRequest(path: path)
         return try await perform(req, as: StatsOverviewDTO.self)
     }
 }

@@ -57,6 +57,7 @@ struct FieldTabView: View {
     @State private var showHoleDetailSheet = false
     @State private var showFinishRoundConfirm = false
     @State private var showDeleteRoundConfirm = false
+    @FocusState private var isDistanceInputFocused: Bool
 
     // Estado del modal Cerrar Hoyo desglosado por componentes
     @State private var closeHoleRecordedClubShots: Int = 0
@@ -719,31 +720,71 @@ struct FieldTabView: View {
             }
 
             HStack(spacing: 10) {
-                Button("-5") {
-                    caddy.manualDistanceM = max(0, caddy.manualDistanceM - 5)
-                }
-                .font(.headline.weight(.black))
-                .frame(width: 52, height: 48)
-                .background(Color(.secondarySystemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                HStack(spacing: 6) {
+                    Image(systemName: "ruler")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.secondary)
 
-                Spacer()
-                Text("\(caddy.manualDistanceM) m")
-                    .font(.title.weight(.black).monospacedDigit())
-                Spacer()
+                    TextField("0", value: $caddy.manualDistanceM, format: .number)
+                        .keyboardType(.numberPad)
+                        .focused($isDistanceInputFocused)
+                        .multilineTextAlignment(.center)
+                        .font(.system(size: 30, weight: .black, design: .rounded).monospacedDigit())
+                        .frame(minWidth: 72)
+                        .onChange(of: caddy.manualDistanceM) { _, newValue in
+                            if newValue < 0 {
+                                caddy.manualDistanceM = 0
+                            } else if newValue > 450 {
+                                caddy.manualDistanceM = 450
+                            }
+                        }
 
-                Button("+5") {
-                    caddy.manualDistanceM += 5
+                    Text("m")
+                        .font(.title3.weight(.black))
+                        .foregroundStyle(.secondary)
                 }
-                .font(.headline.weight(.black))
-                .frame(width: 52, height: 48)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 12)
                 .background(Color(.secondarySystemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(isDistanceInputFocused ? Color(red: 0.08, green: 0.50, blue: 0.24) : Color.clear, lineWidth: 2)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .onTapGesture {
+                    isDistanceInputFocused = true
+                }
+
+                if isDistanceInputFocused {
+                    Button("Listo") {
+                        isDistanceInputFocused = false
+                    }
+                    .font(.subheadline.weight(.black))
+                    .padding(.horizontal, 14)
+                    .frame(height: 52)
+                    .background(Color(red: 0.08, green: 0.50, blue: 0.24))
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                } else if caddy.manualDistanceM > 0 {
+                    Button {
+                        caddy.manualDistanceM = 0
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 48, height: 52)
+                            .background(Color(.secondarySystemBackground))
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
 
             if caddy.isMeasuringGPS {
                 HStack(spacing: 8) {
                     Button {
+                        isDistanceInputFocused = false
                         _ = caddy.stopShotMeasurement()
                     } label: {
                         Label("2. Parar medición en bola", systemImage: "stop.circle.fill")
@@ -765,6 +806,7 @@ struct FieldTabView: View {
                 }
             } else {
                 Button {
+                    isDistanceInputFocused = false
                     _ = caddy.startShotMeasurement()
                 } label: {
                     Label("1. Iniciar medición salida GPS", systemImage: "location.fill")
@@ -785,6 +827,7 @@ struct FieldTabView: View {
     private var actionButtonsCard: some View {
         HStack(spacing: 10) {
             Button {
+                isDistanceInputFocused = false
                 Task {
                     _ = await caddy.recordShot()
                 }
@@ -1591,73 +1634,613 @@ struct CloseHoleSheetView: View {
     }
 }
 
-// MARK: - Pestaña 2: Estadísticas
+// MARK: - Pestaña 2: Estadísticas (Dashboard Deportivo Completo: Totales, Por Campo, Salidas, Juego Corto y Palos)
 
 struct StatsTabView: View {
     @EnvironmentObject var caddy: GolfCaddyManager
+    @State private var selectedCourseFilter: Int? = nil
+
+    private var activeScopeTitle: String {
+        if let cid = selectedCourseFilter,
+           let found = caddy.stats?.by_course?.first(where: { $0.course_id == cid }) {
+            return found.course_name
+        }
+        return "Todos los campos"
+    }
+
+    private func formatPct(_ value: Double?) -> String {
+        guard let v = value else { return "—" }
+        return String(format: "%.1f%%", v)
+    }
+
+    private func formatAvg(_ value: Double?) -> String {
+        guard let v = value else { return "—" }
+        return String(format: "%.2f", v)
+    }
+
+    private func formatVsPar(_ diff: Int?) -> String {
+        guard let d = diff else { return "—" }
+        if d == 0 { return "E" }
+        return d > 0 ? "+\(d)" : "\(d)"
+    }
 
     var body: some View {
         NavigationStack {
-            List {
-                if let s = caddy.stats {
-                    Section("Resumen General") {
-                        HStack {
-                            Text("Rondas jugadas")
-                            Spacer()
-                            Text("\(s.total_rounds ?? 0)").bold()
-                        }
-                        HStack {
-                            Text("% Calles (Salidas)")
-                            Spacer()
-                            Text(String(format: "%.1f%%", s.fairway_pct ?? 0)).bold()
-                        }
-                        if let drPct = s.driver_fairway_pct {
-                            HStack {
-                                Text("% Calles con Driver (\(s.driver_holes_count ?? 0) hoyos)")
-                                Spacer()
-                                Text(String(format: "%.1f%%", drPct)).bold()
+            ScrollView {
+                VStack(spacing: 14) {
+                    if let s = caddy.stats {
+                        if let courseList = s.by_course, !courseList.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    courseFilterChip(title: "Todos (\(courseList.reduce(0) { $0 + $1.rounds_count }))", courseId: nil)
+                                    ForEach(courseList) { c in
+                                        if let cid = c.course_id {
+                                            courseFilterChip(
+                                                title: "\(c.course_name.replacingOccurrences(of: " (Amarillas)", with: "")) (\(c.rounds_count))",
+                                                courseId: cid
+                                            )
+                                        }
+                                    }
+                                }
+                                .padding(.horizontal, 2)
                             }
                         }
-                        HStack {
-                            Text("% GIR")
-                            Spacer()
-                            Text(String(format: "%.1f%%", s.gir_pct ?? 0)).bold()
-                        }
-                        HStack {
-                            Text("Putts / hoyo")
-                            Spacer()
-                            Text(String(format: "%.2f", s.avg_putts_per_hole ?? 0)).bold()
-                        }
-                    }
 
-                    Section("Distancias Medias por Palo") {
-                        ForEach(s.clubs ?? []) { c in
-                            HStack {
-                                Text(c.club)
-                                    .font(.headline.weight(.black))
-                                    .frame(width: 48, alignment: .leading)
-                                Text("\(c.count) golpes")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text("\(Int(c.avg_distance_m.rounded())) m")
-                                    .font(.headline.weight(.black))
-                                    .foregroundStyle(.green)
-                            }
+                        heroScoreboardCard(s)
+                        teeAccuracyCard(s)
+                        shortGameAndParCard(s)
+
+                        if let scratch = s.scratch_distribution, let net = s.net_distribution {
+                            scoreDistributionCard(scratch: scratch, net: net)
                         }
+
+                        if selectedCourseFilter == nil, let coursesStats = s.by_course, !coursesStats.isEmpty {
+                            coursesComparisonCard(coursesStats)
+                        }
+
+                        clubsDistancesCard(s.clubs ?? [])
+                    } else {
+                        ProgressView("Cargando estadísticas...")
+                            .padding(.top, 40)
                     }
-                } else {
-                    ProgressView("Cargando estadísticas...")
                 }
+                .padding()
             }
+            .background(Color(.systemGroupedBackground))
             .navigationTitle("Estadísticas")
+            .navigationBarTitleDisplayMode(.inline)
             .refreshable {
-                await caddy.refreshStats()
+                await caddy.refreshStats(courseId: selectedCourseFilter)
             }
             .task {
-                await caddy.refreshStats()
+                caddy.selectedStatsCourseId = selectedCourseFilter
+                await caddy.refreshStats(courseId: selectedCourseFilter)
             }
         }
+    }
+
+    @ViewBuilder
+    private func courseFilterChip(title: String, courseId: Int?) -> some View {
+        let isSelected = selectedCourseFilter == courseId
+        Button {
+            selectedCourseFilter = courseId
+            caddy.selectedStatsCourseId = courseId
+            Task {
+                await caddy.refreshStats(courseId: courseId)
+            }
+        } label: {
+            Text(title)
+                .font(.caption.weight(.black))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(isSelected ? Color(red: 0.08, green: 0.50, blue: 0.24) : Color(.systemBackground))
+                .foregroundStyle(isSelected ? .white : .primary)
+                .overlay(
+                    Capsule()
+                        .stroke(isSelected ? Color.clear : Color.primary.opacity(0.12), lineWidth: 1)
+                )
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func heroScoreboardCard(_ s: StatsOverviewDTO) -> some View {
+        VStack(spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(selectedCourseFilter == nil ? "RENDIMIENTO GLOBAL" : "ESTADÍSTICAS DEL CAMPO")
+                        .font(.system(size: 10, weight: .heavy))
+                        .foregroundStyle(.white.opacity(0.72))
+                    Text(activeScopeTitle)
+                        .font(.headline.weight(.black))
+                        .lineLimit(1)
+                }
+                Spacer()
+                Text("\(s.total_rounds ?? 0) rondas · \(s.total_holes ?? 0) hoyos")
+                    .font(.caption2.weight(.black))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.white.opacity(0.14))
+                    .clipShape(Capsule())
+            }
+
+            HStack(spacing: 8) {
+                VStack(spacing: 3) {
+                    Text("STABLEFORD / 18H")
+                        .font(.system(size: 9, weight: .heavy))
+                        .foregroundStyle(.green.opacity(0.95))
+                    Text(s.stableford_avg_18 != nil ? String(format: "%.1f", s.stableford_avg_18!) : "—")
+                        .font(.system(size: 26, weight: .black, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.green)
+                    Text("pts medios")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.72))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(Color.green.opacity(0.16))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.green.opacity(0.4), lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+
+                VStack(spacing: 3) {
+                    Text("GIR EN GREEN")
+                        .font(.system(size: 9, weight: .heavy))
+                        .foregroundStyle(.cyan.opacity(0.95))
+                    Text(formatPct(s.gir_pct))
+                        .font(.system(size: 26, weight: .black, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.cyan)
+                    Text("\(s.gir_count ?? 0) / \(s.total_holes ?? 0) hoyos")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.72))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(Color.cyan.opacity(0.14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.cyan.opacity(0.38), lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+
+                VStack(spacing: 3) {
+                    Text("PENALIZ. / RONDA")
+                        .font(.system(size: 9, weight: .heavy))
+                        .foregroundStyle(.orange.opacity(0.95))
+                    Text(formatAvg(s.penalties_per_round))
+                        .font(.system(size: 26, weight: .black, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.orange)
+                    Text("\(s.penalties_total ?? 0) totales")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.72))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(Color.orange.opacity(0.15))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.orange.opacity(0.38), lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+            }
+
+            HStack(spacing: 8) {
+                miniDarkBadge(title: "Bruto vs Par", value: formatVsPar(s.scratch_vs_par), color: .white)
+                miniDarkBadge(title: "Neto vs Par", value: formatVsPar(s.net_vs_par), color: .green)
+                miniDarkBadge(title: "Recuperación", value: formatPct(s.up_down_pct), color: .cyan)
+            }
+        }
+        .padding(14)
+        .background(Color(red: 0.06, green: 0.09, blue: 0.16))
+        .foregroundStyle(.white)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+    }
+
+    private func miniDarkBadge(title: String, value: String, color: Color) -> some View {
+        VStack(spacing: 2) {
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.7))
+            Text(value)
+                .font(.subheadline.weight(.black).monospacedDigit())
+                .foregroundStyle(color)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 7)
+        .background(Color.white.opacity(0.08))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func teeAccuracyCard(_ s: StatsOverviewDTO) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("SALIDAS A CALLE (PAR 4 Y 5)", systemImage: "arrow.up.forward.circle.fill")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(s.fairway_hits ?? 0)/\(s.fairway_attempts ?? 0) calles")
+                    .font(.caption.weight(.black))
+                    .foregroundStyle(.green)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Total salidas (cualquier palo)")
+                        .font(.subheadline.weight(.bold))
+                    Spacer()
+                    Text(formatPct(s.fairway_pct))
+                        .font(.title3.weight(.black).monospacedDigit())
+                        .foregroundStyle(.green)
+                }
+
+                GeometryReader { geo in
+                    let pct = min(1.0, max(0.0, (s.fairway_pct ?? 0.0) / 100.0))
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color(.secondarySystemBackground))
+                            .frame(height: 10)
+                        Capsule()
+                            .fill(Color(red: 0.08, green: 0.50, blue: 0.24))
+                            .frame(width: geo.size.width * pct, height: 10)
+                    }
+                }
+                .frame(height: 10)
+            }
+
+            if let clubRows = s.fairway_by_club, !clubRows.isEmpty {
+                Divider()
+
+                Text("Desglose por palo de salida")
+                    .font(.caption2.weight(.heavy))
+                    .foregroundStyle(.secondary)
+
+                ForEach(clubRows) { row in
+                    VStack(spacing: 4) {
+                        HStack {
+                            Text(row.club)
+                                .font(.caption.weight(.black))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(row.club == "Dr" ? Color.orange.opacity(0.18) : Color(.secondarySystemBackground))
+                                .foregroundStyle(row.club == "Dr" ? .orange : .primary)
+                                .clipShape(Capsule())
+
+                            Text("\(row.hits) de \(row.attempts) salidas")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+
+                            Spacer()
+
+                            Text(formatPct(row.fir_pct))
+                                .font(.subheadline.weight(.black).monospacedDigit())
+                                .foregroundStyle((row.fir_pct ?? 0) >= 50 ? .green : .orange)
+                        }
+
+                        GeometryReader { geo in
+                            let pct = min(1.0, max(0.0, (row.fir_pct ?? 0.0) / 100.0))
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color(.secondarySystemBackground))
+                                    .frame(height: 6)
+                                Capsule()
+                                    .fill((row.fir_pct ?? 0) >= 50 ? Color.green : Color.orange)
+                                    .frame(width: geo.size.width * pct, height: 6)
+                            }
+                        }
+                        .frame(height: 6)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .background(Color(.systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
+    }
+
+    private func shortGameAndParCard(_ s: StatsOverviewDTO) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("PUTTS Y APPROACHES POR HOYO Y PAR", systemImage: "scope")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Image(systemName: "flag.fill")
+                            .foregroundStyle(.purple)
+                        Text("Putts / hoyo")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(formatAvg(s.avg_putts_per_hole))
+                        .font(.title2.weight(.black).monospacedDigit())
+                    Text("\(s.putts_total ?? 0) putts en \(s.total_holes ?? 0) hoyos")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(Color.purple.opacity(0.09))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Image(systemName: "scope")
+                            .foregroundStyle(.blue)
+                        Text("Approaches / hoyo")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(formatAvg(s.avg_approaches_per_hole))
+                        .font(.title2.weight(.black).monospacedDigit())
+                    Text("\(s.approaches_total ?? 0) app en \(s.total_holes ?? 0) hoyos")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(Color.blue.opacity(0.09))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+            }
+
+            if let parRows = s.by_par, !parRows.isEmpty {
+                Divider()
+
+                HStack(spacing: 6) {
+                    Text("TIPO")
+                        .frame(width: 58, alignment: .leading)
+                    Text("HOYOS")
+                        .frame(width: 44, alignment: .center)
+                    Text("MEDIA")
+                        .frame(maxWidth: .infinity, alignment: .center)
+                    Text("APP/H")
+                        .frame(maxWidth: .infinity, alignment: .center)
+                    Text("PUTT/H")
+                        .frame(maxWidth: .infinity, alignment: .center)
+                    Text("GIR")
+                        .frame(width: 46, alignment: .trailing)
+                }
+                .font(.system(size: 10, weight: .heavy))
+                .foregroundStyle(.secondary)
+
+                ForEach(parRows) { row in
+                    HStack(spacing: 6) {
+                        Text("Par \(row.par)")
+                            .font(.caption.weight(.black))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.primary)
+                            .foregroundStyle(Color(.systemBackground))
+                            .clipShape(Capsule())
+                            .frame(width: 58, alignment: .leading)
+
+                        Text("\(row.holes_count)")
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, alignment: .center)
+
+                        Text(row.avg_score != nil ? String(format: "%.2f", row.avg_score!) : "—")
+                            .font(.caption.weight(.black).monospacedDigit())
+                            .frame(maxWidth: .infinity, alignment: .center)
+
+                        Text(formatAvg(row.approaches_avg))
+                            .font(.caption.weight(.black).monospacedDigit())
+                            .foregroundStyle(.blue)
+                            .frame(maxWidth: .infinity, alignment: .center)
+
+                        Text(formatAvg(row.putts_avg))
+                            .font(.caption.weight(.black).monospacedDigit())
+                            .foregroundStyle(.purple)
+                            .frame(maxWidth: .infinity, alignment: .center)
+
+                        Text(formatPct(row.gir_pct))
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.green)
+                            .frame(width: 46, alignment: .trailing)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+        .padding(14)
+        .background(Color(.systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
+    }
+
+    private func scoreDistributionCard(scratch: ScoreDistributionDTO, net: ScoreDistributionDTO) -> some View {
+        let items: [(String, Int, Int, Color)] = [
+            ("Birdie o mejor", (scratch.eagle_or_better ?? 0) + (scratch.birdie ?? 0), (net.eagle_or_better ?? 0) + (net.birdie ?? 0), .green),
+            ("Par", scratch.par ?? 0, net.par ?? 0, .blue),
+            ("Bogey", scratch.bogey ?? 0, net.bogey ?? 0, .orange),
+            ("Doble Bogey+", (scratch.double_bogey ?? 0) + (scratch.triple_plus ?? 0), (net.double_bogey ?? 0) + (net.triple_plus ?? 0), .red)
+        ]
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("DISTRIBUCIÓN DE RESULTADOS", systemImage: "chart.bar.xaxis")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("Bruto · Neto HCP")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 8) {
+                ForEach(items, id: \.0) { label, br, nt, col in
+                    VStack(spacing: 4) {
+                        Text(label)
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text("\(br)")
+                                .font(.headline.weight(.black).monospacedDigit())
+                                .foregroundStyle(col)
+                            Text("/ \(nt)")
+                                .font(.caption.weight(.bold).monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 4)
+                    .background(col.opacity(0.10))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+            }
+        }
+        .padding(14)
+        .background(Color(.systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
+    }
+
+    private func coursesComparisonCard(_ coursesStats: [CourseStatSummaryDTO]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("RENDIMIENTO POR CAMPO", systemImage: "map.fill")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("Toca para filtrar")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            ForEach(coursesStats) { c in
+                Button {
+                    if let cid = c.course_id {
+                        selectedCourseFilter = cid
+                        caddy.selectedStatsCourseId = cid
+                        Task {
+                            await caddy.refreshStats(courseId: cid)
+                        }
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(c.course_name)
+                                    .font(.subheadline.weight(.black))
+                                    .foregroundStyle(.primary)
+                                    .multilineTextAlignment(.leading)
+                                Text("\(c.rounds_count) ronda\(c.rounds_count == 1 ? "" : "s") · \(c.holes_count) hoyos")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if let avgStb = c.avg_stableford_round {
+                                Text(String(format: "%.1f pts", avgStb))
+                                    .font(.caption.weight(.black).monospacedDigit())
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Color.green.opacity(0.16))
+                                    .foregroundStyle(.green)
+                                    .clipShape(Capsule())
+                            }
+                        }
+
+                        HStack(spacing: 8) {
+                            courseMetricPill(label: "Media", value: c.avg_strokes_round != nil ? String(format: "%.1f", c.avg_strokes_round!) : "—")
+                            courseMetricPill(label: "Mejor", value: c.best_strokes_round != nil ? "\(c.best_strokes_round!)" : "—")
+                            courseMetricPill(label: "Calles", value: formatPct(c.fir_pct))
+                            courseMetricPill(label: "Putts/H", value: formatAvg(c.putts_avg))
+                            courseMetricPill(label: "Pen/R", value: formatAvg(c.penalties_per_round))
+                        }
+                    }
+                    .padding(10)
+                    .background(Color(.secondarySystemBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .background(Color(.systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
+    }
+
+    private func courseMetricPill(label: String, value: String) -> some View {
+        VStack(spacing: 2) {
+            Text(label)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.caption.weight(.black).monospacedDigit())
+                .foregroundStyle(.primary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 5)
+        .background(Color(.systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func clubsDistancesCard(_ clubs: [ClubStatDTO]) -> some View {
+        let maxClubAvg = clubs.map(\.avg_distance_m).max() ?? 250.0
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("DISTANCIAS MEDIAS POR PALO", systemImage: "figure.golf")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("Solo golpes buenos")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            if clubs.isEmpty {
+                Text("Aún no hay golpes buenos con distancia registrada en este filtro.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(clubs) { c in
+                    VStack(spacing: 4) {
+                        HStack(spacing: 8) {
+                            Text(c.club)
+                                .font(.subheadline.weight(.black))
+                                .frame(width: 44, alignment: .leading)
+
+                            Text("\(c.count) golpes")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+
+                            Spacer()
+
+                            if let maxD = c.max_distance_m, maxD > 0 {
+                                Text("Máx \(Int(maxD.rounded())) m")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Text("\(Int(c.avg_distance_m.rounded())) m")
+                                .font(.subheadline.weight(.black).monospacedDigit())
+                                .foregroundStyle(.green)
+                                .frame(width: 58, alignment: .trailing)
+                        }
+
+                        GeometryReader { geo in
+                            let ratio = maxClubAvg > 0 ? min(1.0, max(0.08, c.avg_distance_m / maxClubAvg)) : 0.1
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color(.secondarySystemBackground))
+                                    .frame(height: 6)
+                                Capsule()
+                                    .fill(Color(red: 0.08, green: 0.50, blue: 0.24))
+                                    .frame(width: geo.size.width * ratio, height: 6)
+                            }
+                        }
+                        .frame(height: 6)
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        }
+        .padding(14)
+        .background(Color(.systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
     }
 }
 

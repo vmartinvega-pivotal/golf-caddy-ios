@@ -1,6 +1,6 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v7`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v8`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
@@ -45,3 +45,7 @@ Cliente nativo de iOS en **SwiftUI** (`v7`) conectado al backend `golf-caddy-pwa
 ## Novedades v6
 - Cabecera del hoyo realineada en dos columnas centradas (`Par` / `HCP` a la izquierda y `Metros` / `+X` golpes extra a la derecha).
 - Registro de salida en calle independiente del palo: el botón `Calle / Fuera` de la pantalla principal guarda la salida en calle en el primer golpe de hoyos Par 4/5 con cualquier palo, y el modal `Cerrar Hoyo` permite elegir tanto si la salida fue en calle (`Calle / Fuera`) como el **palo de salida** (`Dr`, `3W`, `5W`, `5i`–`PW`), diferenciando en `Estadísticas` entre `% Calles (Salidas)` y `% Calles con Driver (X hoyos)`.
+
+## Novedades v8
+- Entrada manual directa de metros en el cuadro de distancia del golpe (teclado numérico con botón **Listo**, sustituyendo los botones `-5` / `+5`).
+- Pestaña **Estadísticas** rediseñada con estética deportiva: filtro por campo o totales, salidas a calle totales y por palo, penalizaciones por ronda, putts y approaches por hoyo y por Par (3, 4 y 5), distribución Bruto/Neto y comparativa por campo.

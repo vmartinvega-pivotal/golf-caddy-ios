@@ -12,6 +12,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published var rounds: [RoundSummaryDTO] = []
     @Published var activeRound: RoundDetailDTO?
     @Published var stats: StatsOverviewDTO?
+    @Published var selectedStatsCourseId: Int? = nil
 
     // Estado del hoyo y golpe en curso
     @Published var currentHoleNumber: Int = 1
@@ -96,9 +97,10 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         } catch {}
     }
 
-    func refreshStats() async {
+    func refreshStats(courseId: Int? = nil) async {
+        let effectiveCourseId = courseId ?? selectedStatsCourseId
         do {
-            self.stats = try await APIClient.shared.fetchStats()
+            self.stats = try await APIClient.shared.fetchStats(courseId: effectiveCourseId)
         } catch {}
     }
 

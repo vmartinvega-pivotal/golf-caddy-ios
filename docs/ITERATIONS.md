@@ -70,3 +70,10 @@
   2. **Confirmaciones de seguridad en la pestaña `Rondas` (`RoundsTabView`):** Añadidos diálogos de confirmación (`confirmationDialog`) para **Continuar**, **Finalizar** y **Eliminar** en la ronda en curso, así como botón visible **Eliminar** con confirmación en todas las **Rondas Terminadas** (evitando borrados o cierres accidentales).
   3. **Limpieza de barra superior (`FieldTabView`):** Eliminado el indicador verde `Online` con el tick en la esquina superior derecha de la pantalla principal (manteniendo únicamente el aviso naranja `Cola (N)` si hubiera golpes pendientes de sincronizar).
   4. **Marcador ampliado con Golpes, Puntos HCP y Puntos Scratch (`FieldTabView.roundBannerCard`):** Rediseñado el banner del campo en 3 tarjetas numéricas grandes (`24 pt` redondeado) mostrando para el hoyo actual y el acumulado hasta ese hoyo: **Golpes (`Hoyo / Total`)**, **Puntos HCP (`Hoyo / Total`)** y **Puntos Scratch (`Hoyo / Total`)**.
+
+---
+
+## Iteración 8 — Distancia manual personalizable y Dashboard deportivo de Estadísticas (`v8`)
+- **Qué se hizo:**
+  1. **Entrada manual de distancia personalizada (`FieldTabView.distanceCard`):** Eliminados los botones `-5` y `+5` en favor de un campo numérico táctil con teclado numérico (`numberPad`), botón `Listo` para cerrar el teclado y borrado rápido `✕`, manteniendo la medición GPS de salida y llegada.
+  2. **Rediseño visual y analítico de `StatsTabView`:** Adoptada la estética deportiva de tarjetas oscuras y desgloses limpios de `CloseHoleSheetView`, con filtro horizontal por campo (`Todos` o por campo jugado), marcador principal (`Stableford/18h`, `% GIR`, `Penalizaciones/ronda`, `Bruto vs Par`, `Neto vs Par`, `% Recuperación`), precisión desde el tee global y desglosada por palo de salida, putts y approaches por hoyo y por tipo de Par (Par 3, Par 4 y Par 5), distribución de resultados Bruto/Neto, comparativa por campo y distancias medias/máximas por palo.
