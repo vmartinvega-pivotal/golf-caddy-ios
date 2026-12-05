@@ -25,7 +25,7 @@ struct ContentView: View {
                 }
                 .tag(2)
 
-            SettingsTabView(showCloudflareLogin: $showCloudflareLogin)
+            SettingsTabView()
                 .tabItem {
                     Label("Ajustes", systemImage: "key.fill")
                 }
@@ -529,6 +529,8 @@ struct NewRoundSheetView: View {
     @EnvironmentObject var caddy: GolfCaddyManager
     @Environment(\.dismiss) private var dismiss
 
+    var onCreated: (() -> Void)? = nil
+
     @State private var selectedCourseId: Int = 1
     @State private var handicapText: String = "22.0"
 
@@ -551,6 +553,7 @@ struct NewRoundSheetView: View {
                     let cid = caddy.courses.first(where: { $0.id == selectedCourseId })?.id ?? caddy.courses.first?.id ?? 1
                     Task {
                         await caddy.startNewRound(courseId: cid, handicapIndex: hcp)
+                        onCreated?()
                         dismiss()
                     }
                 }
@@ -663,36 +666,70 @@ struct StatsTabView: View {
 struct RoundsTabView: View {
     @EnvironmentObject var caddy: GolfCaddyManager
     @Binding var selectedTab: Int
+    @State private var showNewRoundSheet = false
 
     var body: some View {
         NavigationStack {
-            List(caddy.rounds) { r in
-                Button {
-                    Task {
-                        await caddy.loadRound(roundId: r.id)
-                        selectedTab = 0
-                    }
-                } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(r.course_name ?? "Campo")
+            Group {
+                if caddy.rounds.isEmpty {
+                    ContentUnavailableView {
+                        Label("Sin rondas registradas", systemImage: "figure.golf")
+                    } description: {
+                        Text("Crea tu primera ronda para empezar a registrar golpes y distancias en el campo.")
+                    } actions: {
+                        Button {
+                            showNewRoundSheet = true
+                        } label: {
+                            Label("Nueva Ronda", systemImage: "plus")
                                 .font(.headline.weight(.bold))
-                            Spacer()
-                            if let stb = r.total_stableford {
-                                Text("\(stb) pts")
-                                    .font(.subheadline.weight(.black))
-                                    .foregroundStyle(.green)
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                } else {
+                    List(caddy.rounds) { r in
+                        Button {
+                            Task {
+                                await caddy.loadRound(roundId: r.id)
+                                selectedTab = 0
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(r.course_name ?? "Campo")
+                                        .font(.headline.weight(.bold))
+                                    Spacer()
+                                    if let stb = r.total_stableford {
+                                        Text("\(stb) pts")
+                                            .font(.subheadline.weight(.black))
+                                            .foregroundStyle(.green)
+                                    }
+                                }
+                                Text("\(String((r.played_at ?? "").prefix(10))) · HCP Juego: \(r.playing_handicap ?? 0) · Golpes: \(r.total_strokes ?? 0)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
                         }
-                        Text("\(String((r.played_at ?? "").prefix(10))) · HCP Juego: \(r.playing_handicap ?? 0) · Golpes: \(r.total_strokes ?? 0)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    }
+                    .refreshable {
+                        await caddy.refreshRounds()
                     }
                 }
             }
             .navigationTitle("Rondas")
-            .refreshable {
-                await caddy.refreshRounds()
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showNewRoundSheet = true
+                    } label: {
+                        Label("Nueva Ronda", systemImage: "plus")
+                            .font(.subheadline.weight(.bold))
+                    }
+                }
+            }
+            .sheet(isPresented: $showNewRoundSheet) {
+                NewRoundSheetView {
+                    selectedTab = 0
+                }
             }
         }
     }
@@ -702,7 +739,6 @@ struct RoundsTabView: View {
 
 struct SettingsTabView: View {
     @EnvironmentObject var caddy: GolfCaddyManager
-    @Binding var showCloudflareLogin: Bool
 
     @State private var serverURL: String = APIClient.shared.baseURLString
     @State private var clientId: String = APIClient.shared.cfClientId
@@ -751,24 +787,9 @@ struct SettingsTabView: View {
                         Text(fb).font(.caption)
                     }
                 } header: {
-                    Text("Opción 1: Cloudflare Service Token (Recomendado)")
+                    Text("Cloudflare Service Token")
                 } footer: {
                     Text("Crea un Service Token en Cloudflare Zero Trust → Access → Service Auth y asígnalo a golf.vicentemartinvega.com para que Siri y el GPS nunca se bloqueen por caducidad de sesión.")
-                }
-
-                Section {
-                    Button {
-                        showCloudflareLogin = true
-                    } label: {
-                        Label("Iniciar sesión con Gmail + Código 6 dígitos", systemImage: "envelope.badge.shield.half.filled")
-                    }
-                    if !APIClient.shared.cfAuthorizationCookie.isEmpty {
-                        Text("✅ Cookie CF_Authorization guardada en Keychain")
-                            .font(.caption)
-                            .foregroundStyle(.green)
-                    }
-                } header: {
-                    Text("Opción 2: Login interactivo con PIN por Gmail")
                 }
 
                 Section("Comandos de voz con Siri") {

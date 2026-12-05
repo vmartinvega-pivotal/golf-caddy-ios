@@ -13,8 +13,8 @@ Cliente nativo de iOS en **SwiftUI** conectado al backend `golf-caddy-pwa` (Fast
    - *«Oye Siri, cierra hoyo en GolfCaddy»* → Cierra el hoyo actual calculando golpes, putts, GIR y puntos Stableford y avanza al siguiente hoyo.
 2. **Medición GPS continua entre salida y bola aunque bloquees el iPhone:**
    - Usa `CLLocationManager` con `UIBackgroundModes: location` (`allowsBackgroundLocationUpdates = true`) y persiste el punto de salida en disco para que puedas bloquear el móvil tras pegar el golpe y parar la medición al llegar a la bola.
-3. **Autenticación con Cloudflare Access (Service Token + OTP Gmail):**
-   - En **Ajustes**, puedes pegar tu `CF-Access-Client-Id` y `CF-Access-Client-Secret` (Service Token de Zero Trust) para que Siri y las peticiones en el campo nunca se interrumpan, o usar el portal web integrado para introducir tu Gmail y el código de 6 dígitos.
+3. **Autenticación con Cloudflare Access (Service Token):**
+   - En **Ajustes**, configura la URL del servidor y pega tu `CF-Access-Client-Id` y `CF-Access-Client-Secret` (Service Token de Zero Trust) para que Siri y las peticiones en el campo nunca se interrumpan.
 4. **Cola offline persistente en disco:** Todos los golpes y cierres de hoyo se guardan primero localmente en el iPhone antes de sincronizarse contra el servidor.
 
 ---
