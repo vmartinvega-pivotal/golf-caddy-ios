@@ -1,6 +1,6 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v6`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v7`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 

@@ -131,17 +131,13 @@ struct FieldTabView: View {
             .navigationTitle("Golf Caddy")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    if caddy.pendingQueueCount > 0 {
+                if caddy.pendingQueueCount > 0 {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button("Cola (\(caddy.pendingQueueCount))") {
                             Task { await caddy.flushOfflineQueue() }
                         }
                         .font(.caption.bold())
                         .tint(.orange)
-                    } else {
-                        Label("Online", systemImage: "checkmark.circle.fill")
-                            .font(.caption.bold())
-                            .foregroundStyle(.green)
                     }
                 }
             }
@@ -380,56 +376,163 @@ struct FieldTabView: View {
         .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
     }
 
+    private func hcpPointsForHole(_ holeNum: Int) -> Int {
+        guard let detail = caddy.activeRound else { return 0 }
+        if let closed = detail.hole_scores.first(where: { $0.hole_number == holeNum }),
+           let pts = closed.stableford_points {
+            return pts
+        }
+        let strokes = strokesForHole(holeNum)
+        guard strokes > 0, let meta = detail.holes.first(where: { $0.hole_number == holeNum }) else { return 0 }
+        let net = strokes - meta.strokes_received
+        return max(0, 2 - (net - meta.par))
+    }
+
+    private func scratchPointsForHole(_ holeNum: Int) -> Int {
+        guard let detail = caddy.activeRound else { return 0 }
+        let strokes = strokesForHole(holeNum)
+        guard strokes > 0, let meta = detail.holes.first(where: { $0.hole_number == holeNum }) else { return 0 }
+        return max(0, 2 - (strokes - meta.par))
+    }
+
+    private var cumulativeHcpPointsUpToCurrentHole: Int {
+        guard caddy.activeRound != nil else { return 0 }
+        return (1...caddy.currentHoleNumber).reduce(0) { partial, h in
+            partial + hcpPointsForHole(h)
+        }
+    }
+
+    private var cumulativeScratchPointsUpToCurrentHole: Int {
+        guard caddy.activeRound != nil else { return 0 }
+        return (1...caddy.currentHoleNumber).reduce(0) { partial, h in
+            partial + scratchPointsForHole(h)
+        }
+    }
+
     private var roundBannerCard: some View {
         let holeStrokes = strokesForHole(caddy.currentHoleNumber)
         let totalUpToHere = cumulativeStrokesUpToCurrentHole
+        let holeHcpPts = hcpPointsForHole(caddy.currentHoleNumber)
+        let totalHcpPts = cumulativeHcpPointsUpToCurrentHole
+        let holeScratchPts = scratchPointsForHole(caddy.currentHoleNumber)
+        let totalScratchPts = cumulativeScratchPointsUpToCurrentHole
 
-        return VStack(spacing: 10) {
-            HStack(alignment: .center, spacing: 10) {
+        return VStack(spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
                 Text(caddy.activeRound?.round.course_name ?? "Ronda")
-                    .font(.subheadline.weight(.black))
+                    .font(.headline.weight(.black))
                     .lineLimit(2)
 
                 Spacer()
 
-                HStack(spacing: 12) {
-                    VStack(alignment: .trailing, spacing: 1) {
-                        Text("HOYO \(caddy.currentHoleNumber)")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(.white.opacity(0.75))
-                        Text("\(holeStrokes)")
-                            .font(.headline.weight(.black).monospacedDigit())
-                            .foregroundStyle(.orange)
+                if isReadOnlyRound {
+                    Button {
+                        caddy.exitRoundView()
+                    } label: {
+                        Label("Salir", systemImage: "xmark.circle.fill")
+                            .font(.subheadline.weight(.black))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Color.white.opacity(0.22))
+                            .foregroundStyle(.white)
+                            .clipShape(Capsule())
                     }
+                    .buttonStyle(.plain)
+                }
+            }
 
-                    Divider()
-                        .frame(height: 24)
-                        .background(Color.white.opacity(0.25))
-
-                    VStack(alignment: .trailing, spacing: 1) {
-                        Text("TOTAL H\(caddy.currentHoleNumber)")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(.white.opacity(0.75))
+            HStack(spacing: 8) {
+                // Bloque 1: Golpes Hoyo / Total
+                VStack(spacing: 3) {
+                    Text("GOLPES H\(caddy.currentHoleNumber) / TOT")
+                        .font(.system(size: 10, weight: .heavy))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(holeStrokes)")
+                            .font(.system(size: 24, weight: .black, design: .rounded).monospacedDigit())
+                            .foregroundStyle(.white)
+                        Text("/")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white.opacity(0.5))
                         Text("\(totalUpToHere)")
-                            .font(.headline.weight(.black).monospacedDigit())
+                            .font(.system(size: 24, weight: .black, design: .rounded).monospacedDigit())
                             .foregroundStyle(.orange)
                     }
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .padding(.horizontal, 6)
+                .background(Color.white.opacity(0.09))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                // Bloque 2: Puntos HCP Hoyo / Total
+                VStack(spacing: 3) {
+                    Text("PTS HCP H\(caddy.currentHoleNumber) / TOT")
+                        .font(.system(size: 10, weight: .heavy))
+                        .foregroundStyle(.green.opacity(0.95))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(holeHcpPts)")
+                            .font(.system(size: 24, weight: .black, design: .rounded).monospacedDigit())
+                            .foregroundStyle(.green)
+                        Text("/")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white.opacity(0.5))
+                        Text("\(totalHcpPts)")
+                            .font(.system(size: 24, weight: .black, design: .rounded).monospacedDigit())
+                            .foregroundStyle(.green)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .padding(.horizontal, 6)
+                .background(Color.green.opacity(0.16))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.green.opacity(0.35), lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                // Bloque 3: Puntos Scratch Hoyo / Total
+                VStack(spacing: 3) {
+                    Text("SCRATCH H\(caddy.currentHoleNumber) / TOT")
+                        .font(.system(size: 10, weight: .heavy))
+                        .foregroundStyle(.cyan.opacity(0.95))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(holeScratchPts)")
+                            .font(.system(size: 24, weight: .black, design: .rounded).monospacedDigit())
+                            .foregroundStyle(.cyan)
+                        Text("/")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white.opacity(0.5))
+                        Text("\(totalScratchPts)")
+                            .font(.system(size: 24, weight: .black, design: .rounded).monospacedDigit())
+                            .foregroundStyle(.cyan)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .padding(.horizontal, 6)
+                .background(Color.cyan.opacity(0.14))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.cyan.opacity(0.35), lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
             }
 
             if isReadOnlyRound {
                 Button {
                     caddy.exitRoundView()
-                    selectedTab = 2
                 } label: {
-                    Label("Salir de la ronda", systemImage: "rectangle.portrait.and.arrow.right")
-                        .font(.caption.weight(.black))
+                    Label("Salir de la ronda (Volver a inicio)", systemImage: "rectangle.portrait.and.arrow.right")
+                        .font(.subheadline.weight(.black))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(Color.white.opacity(0.16))
+                        .padding(.vertical, 10)
+                        .background(Color.white.opacity(0.18))
                         .foregroundStyle(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
+                .buttonStyle(.plain)
             } else {
                 HStack(spacing: 8) {
                     Button {
@@ -1565,6 +1668,10 @@ struct RoundsTabView: View {
     @Binding var selectedTab: Int
     @State private var showNewRoundSheet = false
 
+    @State private var roundToContinue: RoundSummaryDTO?
+    @State private var roundToFinish: RoundSummaryDTO?
+    @State private var roundToDelete: RoundSummaryDTO?
+
     private var activeRounds: [RoundSummaryDTO] {
         caddy.rounds.filter { $0.isActive }
     }
@@ -1597,10 +1704,7 @@ struct RoundsTabView: View {
                                 ForEach(activeRounds) { r in
                                     VStack(alignment: .leading, spacing: 8) {
                                         Button {
-                                            Task {
-                                                await caddy.loadRound(roundId: r.id)
-                                                selectedTab = 0
-                                            }
+                                            roundToContinue = r
                                         } label: {
                                             VStack(alignment: .leading, spacing: 4) {
                                                 HStack(alignment: .top) {
@@ -1629,15 +1733,12 @@ struct RoundsTabView: View {
 
                                         HStack(spacing: 10) {
                                             Button {
-                                                Task {
-                                                    await caddy.loadRound(roundId: r.id)
-                                                    selectedTab = 0
-                                                }
+                                                roundToContinue = r
                                             } label: {
                                                 Text("Continuar")
                                                     .font(.caption.weight(.bold))
                                                     .frame(maxWidth: .infinity)
-                                                    .padding(.vertical, 6)
+                                                    .padding(.vertical, 7)
                                                     .background(Color.green.opacity(0.15))
                                                     .foregroundStyle(.green)
                                                     .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -1645,20 +1746,12 @@ struct RoundsTabView: View {
                                             .buttonStyle(.plain)
 
                                             Button {
-                                                Task {
-                                                    if caddy.activeRound?.round.id == r.id {
-                                                        await caddy.closeActiveRound()
-                                                    } else {
-                                                        _ = try? await APIClient.shared.closeRound(roundId: r.id)
-                                                        await caddy.refreshRounds()
-                                                        await caddy.refreshStats()
-                                                    }
-                                                }
+                                                roundToFinish = r
                                             } label: {
                                                 Text("Finalizar")
                                                     .font(.caption.weight(.bold))
                                                     .frame(maxWidth: .infinity)
-                                                    .padding(.vertical, 6)
+                                                    .padding(.vertical, 7)
                                                     .background(Color.orange.opacity(0.15))
                                                     .foregroundStyle(.orange)
                                                     .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -1666,14 +1759,12 @@ struct RoundsTabView: View {
                                             .buttonStyle(.plain)
 
                                             Button(role: .destructive) {
-                                                Task {
-                                                    await caddy.deleteRound(roundId: r.id)
-                                                }
+                                                roundToDelete = r
                                             } label: {
                                                 Text("Eliminar")
                                                     .font(.caption.weight(.bold))
                                                     .frame(maxWidth: .infinity)
-                                                    .padding(.vertical, 6)
+                                                    .padding(.vertical, 7)
                                                     .background(Color.red.opacity(0.15))
                                                     .foregroundStyle(.red)
                                                     .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -1693,47 +1784,81 @@ struct RoundsTabView: View {
                                     .foregroundStyle(.secondary)
                             } else {
                                 ForEach(finishedRounds) { r in
-                                    Button {
-                                        Task {
-                                            await caddy.loadRound(roundId: r.id)
-                                            selectedTab = 0
-                                        }
-                                    } label: {
-                                        VStack(alignment: .leading, spacing: 5) {
-                                            HStack(alignment: .top, spacing: 8) {
-                                                Text(r.course_name ?? "Campo")
-                                                    .font(.headline.weight(.bold))
-                                                    .foregroundStyle(.primary)
-                                                Spacer()
-                                                HStack(spacing: 6) {
-                                                    Text("\(r.total_strokes ?? 0) golpes")
-                                                        .font(.caption.weight(.black).monospacedDigit())
-                                                        .padding(.horizontal, 8)
-                                                        .padding(.vertical, 3)
-                                                        .background(Color.orange.opacity(0.16))
-                                                        .foregroundStyle(.orange)
-                                                        .clipShape(Capsule())
-
-                                                    if let stb = r.total_stableford {
-                                                        Text("\(stb) pts")
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Button {
+                                            Task {
+                                                await caddy.loadRound(roundId: r.id)
+                                                selectedTab = 0
+                                            }
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 5) {
+                                                HStack(alignment: .top, spacing: 8) {
+                                                    Text(r.course_name ?? "Campo")
+                                                        .font(.headline.weight(.bold))
+                                                        .foregroundStyle(.primary)
+                                                    Spacer()
+                                                    HStack(spacing: 6) {
+                                                        Text("\(r.total_strokes ?? 0) golpes")
                                                             .font(.caption.weight(.black).monospacedDigit())
                                                             .padding(.horizontal, 8)
                                                             .padding(.vertical, 3)
-                                                            .background(Color.green.opacity(0.16))
-                                                            .foregroundStyle(.green)
+                                                            .background(Color.orange.opacity(0.16))
+                                                            .foregroundStyle(.orange)
                                                             .clipShape(Capsule())
+
+                                                        if let stb = r.total_stableford {
+                                                            Text("\(stb) pts")
+                                                                .font(.caption.weight(.black).monospacedDigit())
+                                                                .padding(.horizontal, 8)
+                                                                .padding(.vertical, 3)
+                                                                .background(Color.green.opacity(0.16))
+                                                                .foregroundStyle(.green)
+                                                                .clipShape(Capsule())
+                                                        }
                                                     }
                                                 }
+                                                Text("\(String((r.played_at ?? "").prefix(10))) · HCP Juego: \(r.playing_handicap ?? 0) · Hoyos: \(r.holes_closed ?? 0)/18")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
                                             }
-                                            Text("\(String((r.played_at ?? "").prefix(10))) · HCP Juego: \(r.playing_handicap ?? 0) · Hoyos: \(r.holes_closed ?? 0)/18")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
                                         }
-                                        .padding(.vertical, 2)
+                                        .buttonStyle(.plain)
+
+                                        HStack(spacing: 10) {
+                                            Button {
+                                                Task {
+                                                    await caddy.loadRound(roundId: r.id)
+                                                    selectedTab = 0
+                                                }
+                                            } label: {
+                                                Label("Ver tarjeta", systemImage: "eye.fill")
+                                                    .font(.caption.weight(.bold))
+                                                    .frame(maxWidth: .infinity)
+                                                    .padding(.vertical, 7)
+                                                    .background(Color(.secondarySystemBackground))
+                                                    .foregroundStyle(.primary)
+                                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                            }
+                                            .buttonStyle(.plain)
+
+                                            Button(role: .destructive) {
+                                                roundToDelete = r
+                                            } label: {
+                                                Label("Eliminar", systemImage: "trash.fill")
+                                                    .font(.caption.weight(.bold))
+                                                    .frame(maxWidth: .infinity)
+                                                    .padding(.vertical, 7)
+                                                    .background(Color.red.opacity(0.15))
+                                                    .foregroundStyle(.red)
+                                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
                                     }
+                                    .padding(.vertical, 4)
                                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                         Button(role: .destructive) {
-                                            Task { await caddy.deleteRound(roundId: r.id) }
+                                            roundToDelete = r
                                         } label: {
                                             Label("Eliminar", systemImage: "trash")
                                         }
@@ -1771,6 +1896,79 @@ struct RoundsTabView: View {
                 NewRoundSheetView {
                     selectedTab = 0
                 }
+            }
+            .confirmationDialog(
+                "¿Continuar esta ronda en el campo?",
+                isPresented: Binding(
+                    get: { roundToContinue != nil },
+                    set: { if !$0 { roundToContinue = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Continuar ronda") {
+                    if let target = roundToContinue {
+                        roundToContinue = nil
+                        Task {
+                            await caddy.loadRound(roundId: target.id)
+                            selectedTab = 0
+                        }
+                    }
+                }
+                Button("Cancelar", role: .cancel) {
+                    roundToContinue = nil
+                }
+            } message: {
+                Text("Se abrirá la ronda de \(roundToContinue?.course_name ?? "este campo") en la pantalla principal.")
+            }
+            .confirmationDialog(
+                "¿Finalizar esta ronda?",
+                isPresented: Binding(
+                    get: { roundToFinish != nil },
+                    set: { if !$0 { roundToFinish = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Finalizar y guardar ronda") {
+                    if let target = roundToFinish {
+                        roundToFinish = nil
+                        Task {
+                            if caddy.activeRound?.round.id == target.id {
+                                await caddy.closeActiveRound()
+                            } else {
+                                _ = try? await APIClient.shared.closeRound(roundId: target.id)
+                                await caddy.refreshRounds()
+                                await caddy.refreshStats()
+                            }
+                        }
+                    }
+                }
+                Button("Cancelar", role: .cancel) {
+                    roundToFinish = nil
+                }
+            } message: {
+                Text("La ronda de \(roundToFinish?.course_name ?? "este campo") pasará al historial de rondas terminadas.")
+            }
+            .confirmationDialog(
+                "¿Eliminar esta ronda por completo?",
+                isPresented: Binding(
+                    get: { roundToDelete != nil },
+                    set: { if !$0 { roundToDelete = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Eliminar ronda", role: .destructive) {
+                    if let target = roundToDelete {
+                        roundToDelete = nil
+                        Task {
+                            await caddy.deleteRound(roundId: target.id)
+                        }
+                    }
+                }
+                Button("Cancelar", role: .cancel) {
+                    roundToDelete = nil
+                }
+            } message: {
+                Text("Se borrarán permanentemente todos los golpes y resultados de \(roundToDelete?.course_name ?? "esta ronda").")
             }
         }
     }

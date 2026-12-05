@@ -62,3 +62,11 @@
      - En la pantalla principal (`GolfCaddyManager.recordShot`), el selector `Calle / Fuera` registra `fairway_hit` en cualquier golpe de salida (golpe #1 en hoyos Par 4 y Par 5), tanto si sales con `Dr` como si sales con madera o hierro.
      - En `CloseHoleSheetView` y `HoleDetailSheetView` se sustituye «Salida en calle (Driver)» por **«Salida en calle»** (`Calle` / `Fuera`) acompañado de un selector rápido del **palo de salida** (`Dr`, `3W`, `5W`, `5i`, `6i`, `7i`, `8i`, `9i`, `PW`), precargado automáticamente desde el primer golpe grabado del hoyo.
      - En `StatsTabView` se muestran ahora por separado **`% Calles (Salidas)`** (todas las salidas en Par 4/5) y **`% Calles con Driver (X hoyos)`** (solo los hoyos en los que se salió con Driver).
+---
+
+## Iteración 7 — Salida directa de rondas cerradas, confirmaciones en Rondas, limpieza superior y marcador ampliado (`v7`)
+- **Qué se hizo:**
+  1. **Salida directa de rondas terminadas (`FieldTabView.roundBannerCard`):** Al visualizar una ronda cerrada en modo solo lectura, el botón **Salir** (en la cabecera superior derecha del banner) y **Salir de la ronda (Volver a inicio)** cierran la vista de esa ronda (`caddy.exitRoundView()`) y devuelven directamente a la pantalla inicial limpia para iniciar una ronda nueva sin necesidad de cerrar la aplicación.
+  2. **Confirmaciones de seguridad en la pestaña `Rondas` (`RoundsTabView`):** Añadidos diálogos de confirmación (`confirmationDialog`) para **Continuar**, **Finalizar** y **Eliminar** en la ronda en curso, así como botón visible **Eliminar** con confirmación en todas las **Rondas Terminadas** (evitando borrados o cierres accidentales).
+  3. **Limpieza de barra superior (`FieldTabView`):** Eliminado el indicador verde `Online` con el tick en la esquina superior derecha de la pantalla principal (manteniendo únicamente el aviso naranja `Cola (N)` si hubiera golpes pendientes de sincronizar).
+  4. **Marcador ampliado con Golpes, Puntos HCP y Puntos Scratch (`FieldTabView.roundBannerCard`):** Rediseñado el banner del campo en 3 tarjetas numéricas grandes (`24 pt` redondeado) mostrando para el hoyo actual y el acumulado hasta ese hoyo: **Golpes (`Hoyo / Total`)**, **Puntos HCP (`Hoyo / Total`)** y **Puntos Scratch (`Hoyo / Total`)**.
