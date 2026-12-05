@@ -34,3 +34,9 @@ Cliente nativo de iOS en **SwiftUI** (`v4`) conectado al backend `golf-caddy-pwa
 1. En GitHub → **Actions**, descarga el artefacto **`GolfCaddy-unsigned-ipa`** (`GolfCaddy-unsigned.ipa`).
 2. Instálalo en el iPhone con **SideStore** usando tu Apple ID gratuito.
 3. En **Ajustes** de la app, verifica la URL `https://golf.vicentemartinvega.com` y tu `CF-Access-Client-Id` / `CF-Access-Client-Secret`.
+
+
+## Novedades v5
+- Icono nativo incluido en `GolfCaddy/Resources/Assets.xcassets/AppIcon.appiconset`.
+- GPS con estabilización de salida por centroide ponderado y filtro anti-deriva en parado.
+- Modal `Cerrar Hoyo` rediseñado con desglose de golpes de hierros/Driver, approaches (iniciando en 0), putts, penalizaciones, puntos HCP y puntos Scratch.

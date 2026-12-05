@@ -26,6 +26,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published var liveGPSDistanceM: Int?
     @Published var currentAccuracyM: Int?
     @Published var isMeasuringGPS: Bool = false
+    @Published var isAcquiringStartAnchor: Bool = false
 
     // Estado de red / Cloudflare / Cola offline
     @Published var pendingQueueCount: Int = 0
@@ -35,6 +36,8 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
 
     private let locationManager = CLLocationManager()
     private var latestLocation: CLLocation?
+    private var anchorSamples: [CLLocation] = []
+    private var arrivalSamples: [CLLocation] = []
     private let queueFileURL: URL
     private let anchorFileURL: URL
 
@@ -45,8 +48,8 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         super.init()
 
         locationManager.delegate = self
-        locationManager.activityType = .fitness
-        locationManager.desiredAccuracy = kCLLocationAccuracyBest
+        locationManager.activityType = .otherNavigation
+        locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         locationManager.distanceFilter = kCLDistanceFilterNone
         locationManager.pausesLocationUpdatesAutomatically = false
         locationManager.allowsBackgroundLocationUpdates = true
@@ -62,8 +65,6 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         await refreshCourses()
         await refreshRounds()
         await refreshStats()
-        // Solo cargamos una ronda automáticamente si está realmente activa ("active" o "in_progress").
-        // Si todas las rondas están cerradas ("closed"), no entramos falsamente en una ronda activa.
         if let openRound = rounds.first(where: { $0.isActive }) {
             await loadRound(roundId: openRound.id)
         } else {
@@ -107,7 +108,6 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             self.activeRound = detail
             self.authRequiredAlert = false
             if !preserveHole {
-                // Posicionarse en el primer hoyo aún no cerrado, o en el hoyo 1
                 let closedHoles = Set(detail.hole_scores.map { $0.hole_number })
                 let nextOpen = (1...18).first(where: { !closedHoles.contains($0) }) ?? 1
                 selectHole(nextOpen)
@@ -143,7 +143,6 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         if par == 3 {
             self.selectedClub = .i8
         } else {
-            // Par 4 o Par 5 -> Driver por defecto al empezar el hoyo
             self.selectedClub = .dr
         }
     }
@@ -213,32 +212,42 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         }
     }
 
-    // MARK: - Medición GPS de Golpe (1. Marcar Salida -> 2. Parar / Marcar Llegada)
+    // MARK: - Medición GPS de Golpe con Filtrado Estadístico (Centroide Ponderado + Deadzone Anti-Deriva)
 
     func startShotMeasurement() -> String {
         requestLocationPermissions()
         locationManager.allowsBackgroundLocationUpdates = true
+        locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         locationManager.startUpdatingLocation()
-        isMeasuringGPS = true
 
-        if let loc = latestLocation, loc.horizontalAccuracy >= 0 && loc.horizontalAccuracy <= 40 {
-            let anchor = GPSStartAnchor(
+        isMeasuringGPS = true
+        isAcquiringStartAnchor = true
+        gpsStartAnchor = nil
+        liveGPSDistanceM = 0
+        anchorSamples.removeAll()
+        arrivalSamples.removeAll()
+        clearAnchor()
+
+        // Si ya tenemos una lectura fresca (< 4s) y de alta precisión (<= 15m), sembramos la 1ª muestra
+        // pero seguimos refinando el centroide con las siguientes 2-3 lecturas limpias del chip GNSS.
+        if let loc = latestLocation,
+           abs(loc.timestamp.timeIntervalSinceNow) <= 4.0,
+           loc.horizontalAccuracy > 0 && loc.horizontalAccuracy <= 15.0 {
+            anchorSamples.append(loc)
+            let initialAnchor = GPSStartAnchor(
                 lat: loc.coordinate.latitude,
                 lon: loc.coordinate.longitude,
                 accuracyM: loc.horizontalAccuracy,
                 timestamp: Date()
             )
-            self.gpsStartAnchor = anchor
-            self.liveGPSDistanceM = 0
-            persistAnchor(anchor)
+            self.gpsStartAnchor = initialAnchor
+            persistAnchor(initialAnchor)
             AudioServicesPlaySystemSound(1113)
-            statusMessage = "Salida GPS fijada (±\(Int(loc.horizontalAccuracy.rounded())) m)"
+            statusMessage = "Estabilizando punto de salida (±\(Int(loc.horizontalAccuracy.rounded())) m)..."
             return statusMessage
         } else {
-            self.gpsStartAnchor = nil
-            self.liveGPSDistanceM = 0
             AudioServicesPlaySystemSound(1113)
-            statusMessage = "Fijando satélite GPS de salida..."
+            statusMessage = "Esperando señal GPS precisa de salida..."
             return statusMessage
         }
     }
@@ -249,14 +258,22 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             return manualDistanceM
         }
         var measured = liveGPSDistanceM ?? manualDistanceM
-        if let anchor = gpsStartAnchor, let loc = latestLocation {
+        if let anchor = gpsStartAnchor {
             let anchorLoc = CLLocation(latitude: anchor.lat, longitude: anchor.lon)
-            measured = Int(loc.distance(from: anchorLoc).rounded())
+            if let endLoc = bestFilteredEndLocation() {
+                let rawDist = endLoc.distance(from: anchorLoc)
+                let combinedRadius = max(anchor.accuracyM, max(0, endLoc.horizontalAccuracy))
+                let deadzone = min(8.0, max(3.5, combinedRadius * 0.45))
+                measured = rawDist < deadzone ? 0 : Int(rawDist.rounded())
+            }
         }
         self.manualDistanceM = max(0, measured)
         self.isMeasuringGPS = false
+        self.isAcquiringStartAnchor = false
         self.gpsStartAnchor = nil
         self.liveGPSDistanceM = nil
+        self.anchorSamples.removeAll()
+        self.arrivalSamples.removeAll()
         clearAnchor()
         locationManager.stopUpdatingLocation()
         AudioServicesPlaySystemSound(1114)
@@ -266,11 +283,55 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
 
     func cancelShotMeasurement() {
         isMeasuringGPS = false
+        isAcquiringStartAnchor = false
         gpsStartAnchor = nil
         liveGPSDistanceM = nil
+        anchorSamples.removeAll()
+        arrivalSamples.removeAll()
         clearAnchor()
         locationManager.stopUpdatingLocation()
         statusMessage = "Medición GPS cancelada"
+    }
+
+    private func weightedCentroid(from samples: [CLLocation]) -> (lat: Double, lon: Double, accuracy: Double)? {
+        guard !samples.isEmpty else { return nil }
+        var sumW = 0.0
+        var sumLat = 0.0
+        var sumLon = 0.0
+        var bestAcc = Double.greatestFiniteMagnitude
+        for s in samples {
+            let acc = max(2.0, s.horizontalAccuracy)
+            // Ponderación inversa al cuadrado del error (1 / sigma^2)
+            let w = 1.0 / (acc * acc)
+            sumW += w
+            sumLat += s.coordinate.latitude * w
+            sumLon += s.coordinate.longitude * w
+            if acc < bestAcc { bestAcc = acc }
+        }
+        guard sumW > 0 else { return nil }
+        let effectiveAcc = max(2.0, bestAcc / sqrt(Double(samples.count)))
+        return (sumLat / sumW, sumLon / sumW, effectiveAcc)
+    }
+
+    private func bestFilteredEndLocation() -> CLLocation? {
+        let valid = arrivalSamples.filter {
+            abs($0.timestamp.timeIntervalSinceNow) <= 8.0 &&
+            $0.horizontalAccuracy > 0 &&
+            $0.horizontalAccuracy <= 20.0
+        }
+        if let centroid = weightedCentroid(from: Array(valid.suffix(4))) {
+            return CLLocation(
+                coordinate: CLLocationCoordinate2D(latitude: centroid.lat, longitude: centroid.lon),
+                altitude: 0,
+                horizontalAccuracy: centroid.accuracy,
+                verticalAccuracy: -1,
+                timestamp: Date()
+            )
+        }
+        if let loc = latestLocation, loc.horizontalAccuracy > 0 && loc.horizontalAccuracy <= 25.0 {
+            return loc
+        }
+        return nil
     }
 
     // MARK: - Registrar Golpe (Manual o por Siri)
@@ -326,7 +387,6 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         let sendFairway: Bool? = (usedClub == .dr || inFairway != nil) ? fairwayVal : nil
         let uuid = UUID().uuidString
 
-        // 1. Actualización optimista inmediata en la UI para que el golpe aparezca al instante
         let optimisticShot = ShotDTO(
             id: nil,
             client_uuid: uuid,
@@ -360,13 +420,11 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             await enqueueAndFlush(path: path, method: "POST", bodyData: bodyData)
         }
 
-        // Resetear campos transitorios tras guardar golpe
         self.manualDistanceM = 0
         self.penaltyStrokes = 0
         self.isGoodShot = true
         AudioServicesPlaySystemSound(1057)
 
-        // Si la cola ya se vació contra el servidor, reconciliamos el detalle de la ronda manteniendo el hoyo actual
         if pendingQueueCount == 0 {
             await loadRound(roundId: roundId, preserveHole: true)
             await refreshRounds()
@@ -426,14 +484,14 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
 
         let inferredPutts = putts ?? holeShots.filter { $0.club == GolfClub.putt.rawValue }.count
         let inferredPenalties = penalties ?? holeShots.reduce(0) { $0 + ($1.penalty_strokes ?? 0) }
-        let shotBasedStrokes = holeShots.count + inferredPenalties
+        let fullSwingShots = holeShots.filter { $0.club != GolfClub.putt.rawValue }.count
+        let finalApproaches = approaches ?? 0
+        let shotBasedStrokes = fullSwingShots + finalApproaches + inferredPutts + inferredPenalties
         let finalStrokes = strokes ?? (shotBasedStrokes > 0 ? shotBasedStrokes : par)
-        let finalApproaches = approaches ?? max(0, finalStrokes - inferredPutts - inferredPenalties)
 
         let drShot = holeShots.first { $0.club == GolfClub.dr.rawValue }
         let finalFairway: Bool? = par >= 4 ? (inFairway ?? drShot?.fairway_hit ?? fairwayHit) : nil
 
-        // GIR automático: llegar a green en <= (Par - 2) golpes sin contar putts
         let strokesToGreen = max(1, finalStrokes - inferredPutts)
         let autoGir = gir ?? (strokesToGreen <= max(1, par - 2))
 
@@ -457,7 +515,6 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             penalty_strokes: max(0, inferredPenalties)
         )
 
-        // Actualización optimista del hoyo cerrado
         if var currentDetail = self.activeRound {
             let optimisticHole = HoleScoreDTO(
                 hole_number: holeNum,
@@ -512,29 +569,88 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     private func handleLocationUpdate(_ loc: CLLocation) {
+        // 1. Descartar lecturas obsoletas (> 5 segundos) o sin fijación válida
+        guard loc.horizontalAccuracy > 0 else { return }
+        guard abs(loc.timestamp.timeIntervalSinceNow) <= 5.0 else { return }
+
         latestLocation = loc
         let acc = Int(loc.horizontalAccuracy.rounded())
         currentAccuracyM = acc
 
         guard isMeasuringGPS else { return }
-        guard loc.horizontalAccuracy >= 0 && loc.horizontalAccuracy <= 40 else { return }
 
-        if let anchor = gpsStartAnchor {
-            let anchorLoc = CLLocation(latitude: anchor.lat, longitude: anchor.lon)
-            let dist = Int(loc.distance(from: anchorLoc).rounded())
-            self.liveGPSDistanceM = dist
-            self.manualDistanceM = dist
-        } else {
-            let anchor = GPSStartAnchor(
-                lat: loc.coordinate.latitude,
-                lon: loc.coordinate.longitude,
-                accuracyM: loc.horizontalAccuracy,
-                timestamp: Date()
-            )
-            self.gpsStartAnchor = anchor
+        // 2. Exigir precisión alta (<= 20 m) para evitar saltos de celda/Wi-Fi/multipath
+        guard loc.horizontalAccuracy <= 20.0 else { return }
+
+        // 3. Fase de estabilización del punto de salida (primeras 3 muestras limpias en <= 4s)
+        if isAcquiringStartAnchor {
+            if let first = anchorSamples.first {
+                let elapsed = loc.timestamp.timeIntervalSince(first.timestamp)
+                let jump = loc.distance(from: first)
+                // Si el usuario aún no se ha desplazado (< 6m) y han pasado <= 4s, promediar centroide
+                if elapsed <= 4.0 && jump <= 6.0 && anchorSamples.count < 3 {
+                    anchorSamples.append(loc)
+                } else {
+                    isAcquiringStartAnchor = false
+                }
+            } else {
+                anchorSamples.append(loc)
+            }
+
+            if let centroid = weightedCentroid(from: anchorSamples) {
+                let anchor = GPSStartAnchor(
+                    lat: centroid.lat,
+                    lon: centroid.lon,
+                    accuracyM: centroid.accuracy,
+                    timestamp: anchorSamples.first?.timestamp ?? Date()
+                )
+                self.gpsStartAnchor = anchor
+                persistAnchor(anchor)
+                if anchorSamples.count >= 3 {
+                    isAcquiringStartAnchor = false
+                    statusMessage = "Salida GPS fijada (±\(Int(centroid.accuracy.rounded())) m)"
+                } else {
+                    statusMessage = "Estabilizando salida (\(anchorSamples.count)/3 · ±\(acc) m)"
+                }
+            }
+            if isAcquiringStartAnchor {
+                self.liveGPSDistanceM = 0
+                return
+            }
+        }
+
+        // 4. Medición continua desde el centroide de salida con filtro de suavizado y deadzone
+        guard let anchor = gpsStartAnchor else { return }
+        let anchorLoc = CLLocation(latitude: anchor.lat, longitude: anchor.lon)
+
+        // Ignorar picos de velocidad imposibles a pie/buggy (> 14 m/s ~ 50 km/h) respecto a la última muestra
+        if let prev = arrivalSamples.last {
+            let dt = max(0.5, loc.timestamp.timeIntervalSince(prev.timestamp))
+            let speed = loc.distance(from: prev) / dt
+            if speed > 14.0 && loc.horizontalAccuracy > prev.horizontalAccuracy {
+                return
+            }
+        }
+
+        arrivalSamples.append(loc)
+        if arrivalSamples.count > 5 {
+            arrivalSamples.removeFirst(arrivalSamples.count - 5)
+        }
+
+        // Si el usuario está quieto cerca de la salida, evitar que la deriva GNSS marque 9m-30m
+        let rawDist = loc.distance(from: anchorLoc)
+        let combinedRadius = max(anchor.accuracyM, loc.horizontalAccuracy)
+        let deadzone = min(8.0, max(3.5, combinedRadius * 0.45))
+
+        if rawDist < deadzone {
             self.liveGPSDistanceM = 0
-            persistAnchor(anchor)
-            statusMessage = "Salida GPS fijada (±\(acc) m)"
+            self.manualDistanceM = 0
+        } else if let smoothed = weightedCentroid(from: Array(arrivalSamples.suffix(3))) {
+            let smoothLoc = CLLocation(latitude: smoothed.lat, longitude: smoothed.lon)
+            let smoothDist = smoothLoc.distance(from: anchorLoc)
+            let finalDist = smoothDist < deadzone ? 0 : Int(smoothDist.rounded())
+            self.liveGPSDistanceM = finalDist
+            self.manualDistanceM = finalDist
         }
     }
 
@@ -601,6 +717,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         }
         self.gpsStartAnchor = anchor
         self.isMeasuringGPS = true
+        self.isAcquiringStartAnchor = false
         locationManager.startUpdatingLocation()
     }
 

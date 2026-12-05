@@ -36,3 +36,19 @@
   4. **Cabecera de hoyo y banner de ronda simplificados:**
      - Muestra `HCP: <valor>` (sin repetir «Hoyo») y badge naranja más visible (`+2`, `+1`, `+0`) sin duplicar el par.
      - En el banner del campo se elimina el subtítulo secundario y se muestran en naranja los **golpes del hoyo actual (`HOYO X`)** y los **golpes totales acumulados hasta ese hoyo (`TOTAL HX`)**.
+
+---
+
+## Iteración 5 — Icono de App en iOS, GPS filtrado anti-deriva, resumen de rondas con golpes y nuevo Cierre de Hoyo (`v5`)
+- **Qué se hizo:**
+  1. **Icono de la aplicación en iPhone (`Assets.xcassets/AppIcon.appiconset` + `project.yml`):** Añadido catálogo de assets compilado (`ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon`) con icono `1024x1024` (green, bandera y bola de golf) para que SideStore e iOS muestren el icono nativo en la pantalla de inicio.
+  2. **Resumen de rondas con golpes totales (`RoundsTabView`):** Tanto en *Ronda en Curso* como en *Rondas Terminadas* se muestran ahora los **golpes totales** junto a los **puntos Stableford** en la cabecera de cada fila de ronda.
+  3. **Medición GPS estabilizada y anti-deriva (`GolfCaddyManager.swift`):**
+     - Cambiado modo de navegación a `kCLLocationAccuracyBestForNavigation` + `activityType = .otherNavigation`.
+     - Descarte estricto de lecturas obsoletas (`> 5 s`) o con mala precisión horizontal (`> 20 m`).
+     - Estabilización inicial del punto de salida promediando el centroide ponderado por precisión inversa ($1/\sigma^2$) de las primeras 3 muestras limpias en los primeros 4 segundos.
+     - Zona muerta dinámica (`deadzone` de `3.5 m` a `8 m`) y suavizado móvil en llegada para evitar saltos falsos de `9 m`–`30 m` cuando el jugador permanece quieto.
+  4. **Rediseño completo del modal `Cerrar Hoyo` (`CloseHoleSheetView` + `prepareCloseHoleModal`):**
+     - `Approaches` inicia en `0` en hoyos nuevos (en lugar de copiarse desde los golpes grabados), permitiendo sumar approaches cortos independientes.
+     - Desglose claro en 4 contadores independientes: **Golpes de hierros / Driver**, **Golpes de approaches**, **Golpes de putts** y **Penalizaciones**, cuya suma calcula en tiempo real los **Golpes Totales** del hoyo.
+     - Marcador superior deportivo con **Golpes Totales**, **Puntos HCP (Stableford Neto)** y **Puntos Scratch (Stableford Bruto)** junto a la diferencia respecto al Par.
