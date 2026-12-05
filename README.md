@@ -1,70 +1,35 @@
-# Golf Caddy PWA
+# GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Aplicación web progresiva (PWA) autoalojada en Docker (FastAPI + SQLite + HTML/Tailwind/Vanilla JS) con contenedor dedicado **`cloudflared`** para exponerla de forma aislada y segura mediante Cloudflare Tunnel y usarla desde el iPhone con una sola mano.
-
----
-
-## Arquitectura Docker y Red (`docker-compose.yml` + `.env`)
-
-Sigue exactamente el mismo patrón aislado que otros proyectos del servidor:
-- **Servicio `golf-caddy` (`golf-caddy-app`):** API FastAPI + frontend estático + base de datos SQLite persistente en `./data/golf.db` (sin necesidad de contenedor MariaDB/Postgres aparte ni credenciales de BD). Enlazado por defecto a `127.0.0.1:8095` para no exponer puertos directamente a Internet.
-- **Servicio `cloudflared` (`golf-caddy-tunnel`):** Contenedor exclusivo del túnel de Golf Caddy bajo el perfil `public`, conectado únicamente a la red privada `frontend` del proyecto.
-- **Archivo `.env`:** Excluido de Git (`.gitignore`), donde configuras `BIND_IP`, `APP_PORT` y `CLOUDFLARE_TUNNEL_TOKEN`.
+Cliente nativo de iOS en **SwiftUI** (`v3`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
-## Campos precargados (Amarillas)
+## Características principales
 
-1. **El Encín Golf (Amarillas)** — Par 72 · 6.453 m · Slope 131 · CR 71.7
-2. **Golf Santander (Amarillas)** — Par 72 · 5.807 m · Slope 138 · CR 71.3
-3. **Centro Nacional de Golf (Amarillas)** — Par 72 · 5.632 m · Slope 127 · CR 69.2
-4. **El Robledal Golf (Amarillas)** — Par 71 · 5.645 m · Slope 129 · CR 68.8
-5. **Olivar de la Hinojosa (Amarillas)** — Par 72 · 5.963 m · Slope 130 · CR 71.5
-6. **Negralejo Golf - Campo Largo (Amarillas)** — Par 58 (18h) · 2.630 m · Slope 71 · CR 54.6
-7. **Navarrevisca - Las Eras (Amarillas, 9h x2)** — Par 56 (18h, doble vuelta) · 2.942 m · Slope 98 · CR 59.6
+1. **Gestión completa de Rondas y Hoyos:**
+   - Creación de ronda con botón **Cancelar** en el modal, **Finalizar Ronda** (`POST /api/rounds/{id}/close`) y **Eliminar Ronda** (`DELETE /api/rounds/{id}`) desde *En el Campo* o *Rondas*.
+   - Historial separado entre **Ronda en Curso** y **Rondas Terminadas** (con opción de reabrir o eliminar).
+   - Cabecera de hoyo con **Par**, **Metros**, **HCP del hoyo** y **golpes extra por hándicap de juego** (`+X golpes · Par personal`).
+   - Selección automática de palo al empezar cada hoyo: **Driver (`Dr`)** en Par 4 y Par 5, **Hierro 8 (`8i`)** en Par 3.
+2. **Control total por voz con Siri y Atajos (`AppIntents`):**
+   - *«Oye Siri, inicia medición en GolfCaddy»* → Fija el punto GPS de salida de la bola.
+   - *«Oye Siri, para medición en GolfCaddy»* → Detiene la medición GPS en la bola y calcula los metros.
+   - *«Oye Siri, añade golpe en GolfCaddy»* → Pregunta o recibe el palo (*Driver*, *Hierro 7*, *52*, *Putter*...) y si ha ido a **Calle** o **Fuera**; si estabas midiendo GPS, detiene la medición automáticamente y guarda la distancia.
+   - *«Oye Siri, cierra hoyo en GolfCaddy»* → Cierra el hoyo actual calculando golpes, putts, GIR y puntos Stableford y avanza al siguiente hoyo.
+3. **Medición GPS continua entre salida y bola aunque bloquees el iPhone:**
+   - Usa `CLLocationManager` con `UIBackgroundModes: location` (`allowsBackgroundLocationUpdates = true`) y persiste el punto de salida en disco para que puedas bloquear el móvil tras pegar el golpe y parar la medición al llegar a la bola.
+4. **Autenticación con Cloudflare Access (Service Token) + Cola offline persistente en disco.**
 
 ---
 
-## 1. Configuración paso a paso (`.env` + Cloudflare Zero Trust)
+## 1. Sincronizar el ZIP en tu repositorio y compilar el `.ipa` gratis
 
-### Paso 1: Sincronizar el ZIP en tu repositorio
 ```bash
-/ruta/a/tu/repo/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-pwa-v17.zip /ruta/a/tu/repo \
-  --commit "feat(v15): add isolated cloudflared tunnel service and .env configuration" \
+/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v3.zip /ruta/a/tu/repo-ios \
+  --commit "feat(v3): fix API DTO mapping, round close/delete, hole strokes info and default club" \
   --push
 ```
 
-### Paso 2: Crear el túnel exclusivo en Cloudflare Zero Trust
-1. Entra en **Cloudflare Zero Trust → Networks → Tunnels → Create a tunnel** (`Cloudflared`).
-2. Nómbralo por ejemplo `golf-caddy` y copia el **Token** (`eyJhIjoi...`).
-3. En la pestaña **Public Hostname** del túnel, añade tu subdominio (ej. `golf.vicentemartinvega.com`):
-   - **Service Type:** `HTTP`
-   - **URL:** `golf-caddy:8000` *(importante: como `cloudflared` corre dentro de la red interna `frontend` del mismo `docker-compose.yml`, apunta al nombre del servicio `golf-caddy` y puerto interno `8000`, NO a `localhost`)*.
-4. *(Opcional recomendado)* Protege `golf.vicentemartinvega.com` con una aplicación en **Cloudflare Access** (con regla *Bypass* opcional para `/manifest.json` y `/sw.js` para que iOS siempre lea el manifest sin redirección 302).
-
-### Paso 3: Configurar `.env` y levantar los contenedores
-```bash
-cd /ruta/a/tu/repo
-cp .env.example .env
-nano .env   # Pega tu CLOUDFLARE_TUNNEL_TOKEN=...
-./deploy.sh
-```
-`./deploy.sh` detecta automáticamente que `CLOUDFLARE_TUNNEL_TOKEN` tiene valor en `.env` y levanta tanto `golf-caddy-app` como `golf-caddy-tunnel` (`docker compose --profile public up -d --build`).
-
----
-
-## 2. Cómo instalar y desplegar la PWA en el iPhone
-
-En iOS las PWA se instalan desde **Safari**:
-
-1. Abre **Safari** en tu iPhone y entra en tu URL HTTPS (`https://golf.vicentemartinvega.com`).
-2. Si tienes Cloudflare Access activo, autentícate en Safari hasta ver la pantalla principal de **Golf Caddy**.
-3. Pulsa el icono **Compartir** (barra inferior de Safari) → **«Añadir a pantalla de inicio»** → **Añadir**.
-4. Abre la app desde el icono **GolfCaddy** de tu pantalla de inicio (funcionará a pantalla completa sin barras de Safari).
-5. La primera vez que pulses `1. Marcar salida GPS`, concede permiso de ubicación **«Permitir al usar la app»** con **Ubicación exacta** activada (requiere HTTPS, que ya proporciona el túnel).
-
----
-
-## Continuar con nuevas iteraciones
-
-El prompt maestro autocontenido para abrir futuras iteraciones con el ZIP está guardado en `docs/NEXT_ITERATION_PROMPT.md`.
+1. En GitHub → **Actions**, descarga el artefacto **`GolfCaddy-unsigned-ipa`** (`GolfCaddy-unsigned.ipa`).
+2. Instálalo en el iPhone con **SideStore** usando tu Apple ID gratuito.
+3. En **Ajustes** de la app, verifica la URL `https://golf.vicentemartinvega.com` y tu `CF-Access-Client-Id` / `CF-Access-Client-Secret`.
