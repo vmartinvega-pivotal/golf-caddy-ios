@@ -33,7 +33,7 @@ Vamos a continuar con el desarrollo iterativo y sincronizado de dos proyectos co
 ### Objetivos de esta nueva iteración:
 
 **En Golf Caddy PWA:**
-- [Añade aquí los cambios de PWA, o escribe "Sin cambios funcionales en PWA salvo sincronización si aplica"]
+- ["Sin cambios funcionales en PWA salvo sincronización si aplica"]
 
 **En GolfCaddy iOS:**
 - [Añade aquí cualquier otro cambio para iOS]
