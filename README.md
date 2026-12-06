@@ -1,6 +1,6 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v8`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v9`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
@@ -26,7 +26,7 @@ Cliente nativo de iOS en **SwiftUI** (`v8`) conectado al backend `golf-caddy-pwa
 ## 1. Sincronizar el ZIP en tu repositorio y compilar el `.ipa` gratis
 
 ```bash
-/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v6.zip /ruta/a/tu/repo-ios \
+/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v9.zip /ruta/a/tu/repo-ios \
   --commit "feat(v4): read-only finished rounds, hole detail sheet, prefilled close hole and cleaner header" \
   --push
 ```
@@ -49,3 +49,8 @@ Cliente nativo de iOS en **SwiftUI** (`v8`) conectado al backend `golf-caddy-pwa
 ## Novedades v8
 - Entrada manual directa de metros en el cuadro de distancia del golpe (teclado numérico con botón **Listo**, sustituyendo los botones `-5` / `+5`).
 - Pestaña **Estadísticas** rediseñada con estética deportiva: filtro por campo o totales, salidas a calle totales y por palo, penalizaciones por ronda, putts y approaches por hoyo y por Par (3, 4 y 5), distribución Bruto/Neto y comparativa por campo.
+
+
+## Novedades v9
+- **Siri GPS fiable al parar medición (`StopGolfMeasurementIntent` / `AddGolfShotIntent`):** Añadida espera activa de fijación GNSS (`requestFreshLocationFix`) al parar la medición por voz tras caminar con el teléfono bloqueado, evitando respuestas vacías o de 0 m y devolviendo aviso claro si no había medición iniciada.
+- **Desnivel del golpe y distancia equivalente en llano («Plays Like»):** Captura la altitud barométrica/GNSS de salida y llegada (`elevation_delta_m`) y calcula automáticamente la distancia equivalente en llano (`plays_like_distance_m`: +1,10 m por cada metro cuesta arriba y -0,85 m por cada metro cuesta abajo), mostrándola en la pantalla principal, en la lista de golpes y en el diálogo de Siri.

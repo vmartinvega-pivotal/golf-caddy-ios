@@ -155,6 +155,8 @@ struct ShotDTO: Codable, Identifiable, Hashable {
     let shot_number: Int?
     let club: String
     let distance_m: Double?
+    let elevation_delta_m: Int?
+    let plays_like_distance_m: Int?
     let quality: String // good | miss
     let fairway_hit: Bool?
     let penalty_strokes: Int?
@@ -166,6 +168,8 @@ struct ShotDTO: Codable, Identifiable, Hashable {
         case shot_number
         case club
         case distance_m
+        case elevation_delta_m
+        case plays_like_distance_m
         case quality
         case fairway_hit
         case penalty_strokes
@@ -178,6 +182,8 @@ struct ShotDTO: Codable, Identifiable, Hashable {
         shot_number: Int? = nil,
         club: String,
         distance_m: Double? = nil,
+        elevation_delta_m: Int? = nil,
+        plays_like_distance_m: Int? = nil,
         quality: String = "good",
         fairway_hit: Bool? = nil,
         penalty_strokes: Int? = 0
@@ -188,6 +194,8 @@ struct ShotDTO: Codable, Identifiable, Hashable {
         self.shot_number = shot_number
         self.club = club
         self.distance_m = distance_m
+        self.elevation_delta_m = elevation_delta_m
+        self.plays_like_distance_m = plays_like_distance_m
         self.quality = quality
         self.fairway_hit = fairway_hit
         self.penalty_strokes = penalty_strokes
@@ -211,6 +219,8 @@ struct ShotDTO: Codable, Identifiable, Hashable {
         } else {
             self.distance_m = nil
         }
+        self.elevation_delta_m = try c.decodeIfPresent(Int.self, forKey: .elevation_delta_m)
+        self.plays_like_distance_m = try c.decodeIfPresent(Int.self, forKey: .plays_like_distance_m)
         self.quality = try c.decodeIfPresent(String.self, forKey: .quality) ?? "good"
         if let fwBool = try? c.decodeIfPresent(Bool.self, forKey: .fairway_hit) {
             self.fairway_hit = fwBool
@@ -231,6 +241,8 @@ struct ShotDTO: Codable, Identifiable, Hashable {
         try c.encodeIfPresent(shot_number, forKey: .shot_number)
         try c.encode(club, forKey: .club)
         try c.encodeIfPresent(distance_m, forKey: .distance_m)
+        try c.encodeIfPresent(elevation_delta_m, forKey: .elevation_delta_m)
+        try c.encodeIfPresent(plays_like_distance_m, forKey: .plays_like_distance_m)
         try c.encode(quality, forKey: .quality)
         try c.encodeIfPresent(fairway_hit, forKey: .fairway_hit)
         try c.encodeIfPresent(penalty_strokes, forKey: .penalty_strokes)
@@ -620,6 +632,8 @@ struct QueuedRequest: Codable, Identifiable {
 struct GPSStartAnchor: Codable {
     let lat: Double
     let lon: Double
+    let altitudeM: Double?
     let accuracyM: Double
+    let verticalAccuracyM: Double?
     let timestamp: Date
 }

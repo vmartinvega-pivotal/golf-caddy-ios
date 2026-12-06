@@ -4,22 +4,22 @@ import Foundation
 // 1. Iniciar medición GPS desde la salida del golpe
 struct StartGolfMeasurementIntent: AppIntent {
     static var title: LocalizedStringResource = "Iniciar medición de golpe en GolfCaddy"
-    static var description = IntentDescription("Fija el punto GPS de salida de la bola.")
+    static var description = IntentDescription("Fija el punto GPS y la altitud de salida de la bola.")
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let msg = await GolfCaddyManager.shared.startShotMeasurement()
+        let msg = await GolfCaddyManager.shared.startShotMeasurementAsync()
         return .result(dialog: "\(msg)")
     }
 }
 
-// 2. Parar medición GPS al llegar a la bola
+// 2. Parar medición GPS al llegar a la bola (con espera activa de señal GNSS y cálculo de desnivel)
 struct StopGolfMeasurementIntent: AppIntent {
     static var title: LocalizedStringResource = "Parar medición de golpe en GolfCaddy"
-    static var description = IntentDescription("Detiene la medición GPS en la bola y calcula los metros del golpe.")
+    static var description = IntentDescription("Detiene la medición GPS en la bola y calcula los metros, el desnivel y la distancia equivalente en llano.")
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let meters = await GolfCaddyManager.shared.stopShotMeasurement()
-        return .result(dialog: "Medición parada: \(meters) metros.")
+        let resultMsg = await GolfCaddyManager.shared.stopShotMeasurementAsync()
+        return .result(dialog: "\(resultMsg)")
     }
 }
 

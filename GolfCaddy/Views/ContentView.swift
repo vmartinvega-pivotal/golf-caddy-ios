@@ -781,6 +781,34 @@ struct FieldTabView: View {
                 }
             }
 
+            if let dh = (caddy.isMeasuringGPS ? caddy.liveElevationDeltaM : caddy.lastElevationDeltaM),
+               abs(dh) >= 2 {
+                let pl = (caddy.isMeasuringGPS ? caddy.livePlaysLikeDistanceM : caddy.lastPlaysLikeDistanceM)
+                    ?? caddy.computePlaysLikeDistance(horizontalM: caddy.manualDistanceM, elevationDeltaM: dh)
+                let isUp = dh > 0
+                HStack(spacing: 8) {
+                    Image(systemName: isUp ? "arrow.up.right.circle.fill" : "arrow.down.right.circle.fill")
+                        .foregroundStyle(isUp ? .orange : .cyan)
+                    Text(isUp ? "Cuesta arriba: +\(dh) m" : "Cuesta abajo: \(dh) m")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(isUp ? .orange : .cyan)
+                    Spacer()
+                    if pl > 0 {
+                        Text("Equivale a \(pl) m en llano")
+                            .font(.caption.weight(.black))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background((isUp ? Color.orange : Color.cyan).opacity(0.16))
+                            .foregroundStyle(isUp ? .orange : .cyan)
+                            .clipShape(Capsule())
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Color(.secondarySystemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+
             if caddy.isMeasuringGPS {
                 HStack(spacing: 8) {
                     Button {
@@ -954,9 +982,17 @@ struct FieldTabView: View {
                         }
                         Spacer()
                         if let d = shot.distance_m, d > 0 {
-                            Text("\(Int(d.rounded())) m")
-                                .font(.subheadline.weight(.black))
-                                .foregroundStyle(.green)
+                            VStack(alignment: .trailing, spacing: 1) {
+                                Text("\(Int(d.rounded())) m")
+                                    .font(.subheadline.weight(.black))
+                                    .foregroundStyle(.green)
+                                if let dh = shot.elevation_delta_m, abs(dh) >= 2,
+                                   let pl = shot.plays_like_distance_m {
+                                    Text("\(dh > 0 ? "+" : "")\(dh)m · eq. \(pl)m")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(dh > 0 ? .orange : .cyan)
+                                }
+                            }
                         } else {
                             Text(shot.quality == "miss" ? "Malo" : "—")
                                 .font(.caption)

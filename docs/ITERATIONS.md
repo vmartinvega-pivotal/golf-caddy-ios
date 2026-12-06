@@ -77,3 +77,11 @@
 - **Qué se hizo:**
   1. **Entrada manual de distancia personalizada (`FieldTabView.distanceCard`):** Eliminados los botones `-5` y `+5` en favor de un campo numérico táctil con teclado numérico (`numberPad`), botón `Listo` para cerrar el teclado y borrado rápido `✕`, manteniendo la medición GPS de salida y llegada.
   2. **Rediseño visual y analítico de `StatsTabView`:** Adoptada la estética deportiva de tarjetas oscuras y desgloses limpios de `CloseHoleSheetView`, con filtro horizontal por campo (`Todos` o por campo jugado), marcador principal (`Stableford/18h`, `% GIR`, `Penalizaciones/ronda`, `Bruto vs Par`, `Neto vs Par`, `% Recuperación`), precisión desde el tee global y desglosada por palo de salida, putts y approaches por hoyo y por tipo de Par (Par 3, Par 4 y Par 5), distribución de resultados Bruto/Neto, comparativa por campo y distancias medias/máximas por palo.
+
+
+---
+
+## Iteración 9 — Fijación GPS activa en Siri al parar medición y cálculo de desnivel («Plays Like») (`v9`)
+- **Qué se hizo:**
+  1. **Fix de Siri al parar medición (`GolfCaddyManager.requestFreshLocationFix` + `stopShotMeasurementAsync` + `StopGolfMeasurementIntent`):** Cuando Siri ejecuta *«Para medición en GolfCaddy»* o *«Añade golpe en GolfCaddy»* tras caminar con el iPhone bloqueado, solicita una fijación fresca al chip GNSS (`requestLocation()` con espera asíncrona de hasta 3,5 s) en lugar de fallar por muestras caducadas, e informa explícitamente si no existía ninguna medición iniciada.
+  2. **Altitud de salida/llegada y distancia equivalente «Plays Like» (`GPSStartAnchor` + `ShotDTO` + `FieldTabView`):** Guarda la altitud barométrica/GNSS ponderada en salida y llegada, calcula el desnivel $\Delta h$ (con zona muerta de $\pm 1,5\text{ m}$) y la distancia equivalente en llano ($+1,10\text{ m/m}$ cuesta arriba, $-0,85\text{ m/m}$ cuesta abajo), mostrándola en vivo, en el resumen de golpes y en la respuesta hablada de Siri.
