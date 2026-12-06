@@ -1,15 +1,133 @@
 import SwiftUI
 
+// MARK: - Paleta Dark Theme (Estilo WalkTracker)
+
+private extension Color {
+    static let wtBackground = Color.black
+    static let wtCard = Color(red: 0.11, green: 0.11, blue: 0.12)
+    static let wtCardElevated = Color(red: 0.15, green: 0.15, blue: 0.17)
+    static let wtBorder = Color.white.opacity(0.08)
+    static let wtGreen = Color(red: 0.13, green: 0.77, blue: 0.37)
+    static let wtGreenTint = Color(red: 0.13, green: 0.77, blue: 0.37).opacity(0.18)
+    static let wtRed = Color(red: 0.94, green: 0.27, blue: 0.27)
+    static let wtRedTint = Color(red: 0.94, green: 0.27, blue: 0.27).opacity(0.16)
+    static let amberBadge = Color.orange.opacity(0.18)
+}
+
+// MARK: - Cabecera Superior Unificada (Nombre App + Versiones PWA/iOS + Título de Pantalla)
+
+struct AppTopBrandHeader: View {
+    @EnvironmentObject var caddy: GolfCaddyManager
+    let screenTitle: String
+    var trailingAction: (() -> Void)? = nil
+    var trailingIcon: String? = nil
+    var trailingLabel: String? = nil
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(Color.wtGreenTint)
+                            .frame(width: 28, height: 28)
+                        Image(systemName: "figure.golf")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(Color.wtGreen)
+                    }
+
+                    Text("GolfCaddy")
+                        .font(.title3.weight(.black))
+                        .foregroundStyle(.white)
+                }
+
+                Spacer()
+
+                if caddy.pendingQueueCount > 0 {
+                    Button {
+                        Task { await caddy.flushOfflineQueue() }
+                    } label: {
+                        Text("Cola (\(caddy.pendingQueueCount))")
+                            .font(.caption2.weight(.black))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(Color.orange.opacity(0.22))
+                            .foregroundStyle(.orange)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(caddy.isServerOnline ? Color.wtGreen : Color.orange)
+                        .frame(width: 7, height: 7)
+
+                    Text("PWA \(caddy.pwaVersion) · iOS \(caddy.iosAppVersion)")
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.92))
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color.wtCard)
+                .overlay(Capsule().stroke(Color.wtBorder, lineWidth: 1))
+                .clipShape(Capsule())
+            }
+
+            ZStack {
+                Text(screenTitle)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .center)
+
+                if let action = trailingAction, let icon = trailingIcon {
+                    HStack {
+                        Spacer()
+                        Button(action: action) {
+                            HStack(spacing: 4) {
+                                Image(systemName: icon)
+                                if let lbl = trailingLabel {
+                                    Text(lbl)
+                                }
+                            }
+                            .font(.caption.weight(.bold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.wtGreenTint)
+                            .foregroundStyle(Color.wtGreen)
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+        .background(Color.wtBackground)
+    }
+}
+
 struct ContentView: View {
     @EnvironmentObject var caddy: GolfCaddyManager
     @State private var selectedTab: Int = 0
     @State private var showCloudflareLogin = false
 
+    init() {
+        let tabAppearance = UITabBarAppearance()
+        tabAppearance.configureWithOpaqueBackground()
+        tabAppearance.backgroundColor = UIColor.black
+        tabAppearance.shadowColor = UIColor.white.withAlphaComponent(0.08)
+        UITabBar.appearance().standardAppearance = tabAppearance
+        UITabBar.appearance().scrollEdgeAppearance = tabAppearance
+    }
+
     var body: some View {
         TabView(selection: $selectedTab) {
             FieldTabView(selectedTab: $selectedTab, showCloudflareLogin: $showCloudflareLogin)
                 .tabItem {
-                    Label("En el Campo", systemImage: "flag.fill")
+                    Label("Ronda", systemImage: "figure.golf")
                 }
                 .tag(0)
 
@@ -21,21 +139,23 @@ struct ContentView: View {
 
             RoundsTabView(selectedTab: $selectedTab)
                 .tabItem {
-                    Label("Rondas", systemImage: "list.bullet.clipboard.fill")
+                    Label("Mis Rondas", systemImage: "map.fill")
                 }
                 .tag(2)
 
             SettingsTabView()
                 .tabItem {
-                    Label("Ajustes", systemImage: "key.fill")
+                    Label("Ajustes", systemImage: "gearshape.fill")
                 }
                 .tag(3)
         }
-        .tint(Color(red: 0.08, green: 0.50, blue: 0.24))
+        .tint(Color.wtGreen)
+        .preferredColorScheme(.dark)
         .sheet(isPresented: $showCloudflareLogin) {
             CloudflareLoginSheet {
                 Task {
                     await caddy.flushOfflineQueue()
+                    await caddy.refreshServerStatus()
                     await caddy.refreshCourses()
                     await caddy.refreshRounds()
                     await caddy.refreshStats()
@@ -77,8 +197,11 @@ struct FieldTabView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 12) {
+            VStack(spacing: 0) {
+                AppTopBrandHeader(screenTitle: "Ronda")
+
+                ScrollView {
+                    VStack(spacing: 12) {
                     if caddy.authRequiredAlert {
                         Button {
                             showCloudflareLogin = true
@@ -126,22 +249,11 @@ struct FieldTabView: View {
                         // Golpes registrados en este hoyo
                         holeShotsListCard
                     }
-                }
-                .padding()
-            }
-            .navigationTitle("Golf Caddy")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if caddy.pendingQueueCount > 0 {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Cola (\(caddy.pendingQueueCount))") {
-                            Task { await caddy.flushOfflineQueue() }
-                        }
-                        .font(.caption.bold())
-                        .tint(.orange)
-                    }
+                    .padding()
                 }
             }
+            .background(Color.wtBackground)
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showNewRoundSheet) {
                 NewRoundSheetView()
             }
@@ -251,14 +363,14 @@ struct FieldTabView: View {
                         .font(.subheadline.weight(.bold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(Color(.secondarySystemBackground))
+                        .background(Color.wtCardElevated)
                         .foregroundStyle(.primary)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
             }
         }
         .padding(20)
-        .background(Color(.systemBackground))
+        .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
     }
@@ -302,7 +414,7 @@ struct FieldTabView: View {
                 Image(systemName: "chevron.left")
                     .font(.headline.bold())
                     .frame(width: 40, height: 40)
-                    .background(Color(.secondarySystemBackground))
+                    .background(Color.wtCardElevated)
                     .clipShape(Circle())
             }
             .disabled(caddy.currentHoleNumber <= 1)
@@ -328,7 +440,7 @@ struct FieldTabView: View {
                             .padding(.horizontal, 9)
                             .padding(.vertical, 3)
                             .background(Color.primary)
-                            .foregroundStyle(Color(.systemBackground))
+                            .foregroundStyle(Color.wtCard)
                             .clipShape(Capsule())
 
                         Text("HCP: \(meta.stroke_index)")
@@ -366,13 +478,13 @@ struct FieldTabView: View {
                 Image(systemName: "chevron.right")
                     .font(.headline.bold())
                     .frame(width: 40, height: 40)
-                    .background(Color(.secondarySystemBackground))
+                    .background(Color.wtCardElevated)
                     .clipShape(Circle())
             }
             .disabled(caddy.currentHoleNumber >= 18)
         }
         .padding(12)
-        .background(Color(.systemBackground))
+        .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
     }
@@ -590,12 +702,12 @@ struct FieldTabView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                     .background(Color.primary)
-                    .foregroundStyle(Color(.systemBackground))
+                    .foregroundStyle(Color.wtCard)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
             }
         }
         .padding(12)
-        .background(Color(.systemBackground))
+        .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 18))
     }
 
@@ -619,15 +731,15 @@ struct FieldTabView: View {
                             .font(.subheadline.weight(.black))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 11)
-                            .background(caddy.selectedClub == club ? Color.primary : Color(.secondarySystemBackground))
-                            .foregroundStyle(caddy.selectedClub == club ? Color(.systemBackground) : .primary)
+                            .background(caddy.selectedClub == club ? Color.primary : Color.wtCardElevated)
+                            .foregroundStyle(caddy.selectedClub == club ? Color.wtCard : .primary)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                 }
             }
         }
         .padding(12)
-        .background(Color(.systemBackground))
+        .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 18))
     }
 
@@ -645,7 +757,7 @@ struct FieldTabView: View {
                         .font(.caption.weight(.black))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(caddy.isGoodShot ? Color(red: 0.08, green: 0.50, blue: 0.24) : Color(.secondarySystemBackground))
+                        .background(caddy.isGoodShot ? Color(red: 0.08, green: 0.50, blue: 0.24) : Color.wtCardElevated)
                         .foregroundStyle(caddy.isGoodShot ? .white : .primary)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
@@ -657,7 +769,7 @@ struct FieldTabView: View {
                         .font(.caption.weight(.black))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(!caddy.isGoodShot ? Color.red : Color(.secondarySystemBackground))
+                        .background(!caddy.isGoodShot ? Color.red : Color.wtCardElevated)
                         .foregroundStyle(!caddy.isGoodShot ? .white : .primary)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
@@ -671,7 +783,7 @@ struct FieldTabView: View {
                         .font(.caption.weight(.black))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
-                        .background(caddy.fairwayHit ? Color.green.opacity(0.22) : Color(.secondarySystemBackground))
+                        .background(caddy.fairwayHit ? Color.green.opacity(0.22) : Color.wtCardElevated)
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(caddy.fairwayHit ? Color.green : .clear, lineWidth: 2))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
@@ -683,7 +795,7 @@ struct FieldTabView: View {
                         .font(.caption.weight(.black))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
-                        .background(!caddy.fairwayHit ? Color.orange.opacity(0.22) : Color(.secondarySystemBackground))
+                        .background(!caddy.fairwayHit ? Color.orange.opacity(0.22) : Color.wtCardElevated)
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(!caddy.fairwayHit ? Color.orange : .clear, lineWidth: 2))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
@@ -696,12 +808,12 @@ struct FieldTabView: View {
                 .pickerStyle(.menu)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
-                .background(Color(.secondarySystemBackground))
+                .background(Color.wtCardElevated)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             }
         }
         .padding(12)
-        .background(Color(.systemBackground))
+        .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 18))
     }
 
@@ -746,7 +858,7 @@ struct FieldTabView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
                 .padding(.horizontal, 12)
-                .background(Color(.secondarySystemBackground))
+                .background(Color.wtCardElevated)
                 .overlay(
                     RoundedRectangle(cornerRadius: 14)
                         .stroke(isDistanceInputFocused ? Color(red: 0.08, green: 0.50, blue: 0.24) : Color.clear, lineWidth: 2)
@@ -774,7 +886,7 @@ struct FieldTabView: View {
                             .font(.title3)
                             .foregroundStyle(.secondary)
                             .frame(width: 48, height: 52)
-                            .background(Color(.secondarySystemBackground))
+                            .background(Color.wtCardElevated)
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
                     .buttonStyle(.plain)
@@ -805,7 +917,7 @@ struct FieldTabView: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
-                .background(Color(.secondarySystemBackground))
+                .background(Color.wtCardElevated)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }
 
@@ -829,7 +941,7 @@ struct FieldTabView: View {
                     }
                     .font(.headline.weight(.black))
                     .frame(width: 46, height: 46)
-                    .background(Color(.secondarySystemBackground))
+                    .background(Color.wtCardElevated)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
             } else {
@@ -841,14 +953,14 @@ struct FieldTabView: View {
                         .font(.subheadline.weight(.black))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 13)
-                        .background(Color(.secondarySystemBackground))
+                        .background(Color.wtCardElevated)
                         .foregroundStyle(.primary)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
             }
         }
         .padding(12)
-        .background(Color(.systemBackground))
+        .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 18))
     }
 
@@ -878,7 +990,7 @@ struct FieldTabView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .background(Color.primary)
-                    .foregroundStyle(Color(.systemBackground))
+                    .foregroundStyle(Color.wtCard)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
             }
         }
@@ -1014,14 +1126,12 @@ struct FieldTabView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.systemBackground))
+        .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 18))
     }
 }
 
-private extension Color {
-    static let amberBadge = Color.orange.opacity(0.16)
-}
+
 
 // MARK: - Modal Detalle del Hoyo (Solo Lectura en Rondas Cerradas)
 
@@ -1188,7 +1298,10 @@ struct NewRoundSheetView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            VStack(spacing: 0) {
+                AppTopBrandHeader(screenTitle: "Ajustes")
+
+                Form {
                 Section("Selecciona Campo") {
                     if caddy.courses.isEmpty {
                         HStack {
@@ -1335,8 +1448,11 @@ struct CloseHoleSheetView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
+            VStack(spacing: 0) {
+                AppTopBrandHeader(screenTitle: "Estadísticas")
+
+                ScrollView {
+                    VStack(spacing: 14) {
                     // 1. Tarjeta Marcador Principal: Golpes Totales + Puntos HCP y Scratch
                     VStack(spacing: 12) {
                         HStack {
@@ -1483,7 +1599,7 @@ struct CloseHoleSheetView: View {
                         )
                     }
                     .padding(14)
-                    .background(Color(.systemBackground))
+                    .background(Color.wtCard)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
                     .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
 
@@ -1508,7 +1624,7 @@ struct CloseHoleSheetView: View {
                                                 .font(.caption.weight(.black))
                                                 .padding(.horizontal, 12)
                                                 .padding(.vertical, 7)
-                                                .background(fairwayHit ? Color.green : Color(.secondarySystemBackground))
+                                                .background(fairwayHit ? Color.green : Color.wtCardElevated)
                                                 .foregroundStyle(fairwayHit ? .white : .primary)
                                                 .clipShape(Capsule())
                                         }
@@ -1520,7 +1636,7 @@ struct CloseHoleSheetView: View {
                                                 .font(.caption.weight(.black))
                                                 .padding(.horizontal, 12)
                                                 .padding(.vertical, 7)
-                                                .background(!fairwayHit ? Color.orange : Color(.secondarySystemBackground))
+                                                .background(!fairwayHit ? Color.orange : Color.wtCardElevated)
                                                 .foregroundStyle(!fairwayHit ? .white : .primary)
                                                 .clipShape(Capsule())
                                         }
@@ -1537,8 +1653,8 @@ struct CloseHoleSheetView: View {
                                                     .font(.caption2.weight(.black))
                                                     .padding(.horizontal, 10)
                                                     .padding(.vertical, 5)
-                                                    .background(teeClub == club.rawValue ? Color.primary : Color(.secondarySystemBackground))
-                                                    .foregroundStyle(teeClub == club.rawValue ? Color(.systemBackground) : .primary)
+                                                    .background(teeClub == club.rawValue ? Color.primary : Color.wtCardElevated)
+                                                    .foregroundStyle(teeClub == club.rawValue ? Color.wtCard : .primary)
                                                     .clipShape(Capsule())
                                             }
                                             .buttonStyle(.plain)
@@ -1562,7 +1678,7 @@ struct CloseHoleSheetView: View {
                         .tint(Color(red: 0.08, green: 0.50, blue: 0.24))
                     }
                     .padding(14)
-                    .background(Color(.systemBackground))
+                    .background(Color.wtCard)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
                     .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
 
@@ -1584,7 +1700,7 @@ struct CloseHoleSheetView: View {
                 }
                 .padding()
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Color.wtBackground)
             .navigationTitle("Cerrar Hoyo \(holeNumber)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1639,7 +1755,7 @@ struct CloseHoleSheetView: View {
                     Image(systemName: "minus")
                         .font(.caption.weight(.black))
                         .frame(width: 32, height: 32)
-                        .background(Color(.secondarySystemBackground))
+                        .background(Color.wtCardElevated)
                         .foregroundStyle(value.wrappedValue > minVal ? .primary : .tertiary)
                         .clipShape(Circle())
                 }
@@ -1739,12 +1855,12 @@ struct StatsTabView: View {
                         ProgressView("Cargando estadísticas...")
                             .padding(.top, 40)
                     }
+                    }
+                    .padding()
                 }
-                .padding()
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("Estadísticas")
-            .navigationBarTitleDisplayMode(.inline)
+            .background(Color.wtBackground)
+            .toolbar(.hidden, for: .navigationBar)
             .refreshable {
                 await caddy.refreshStats(courseId: selectedCourseFilter)
             }
@@ -1769,7 +1885,7 @@ struct StatsTabView: View {
                 .font(.caption.weight(.black))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(isSelected ? Color(red: 0.08, green: 0.50, blue: 0.24) : Color(.systemBackground))
+                .background(isSelected ? Color(red: 0.08, green: 0.50, blue: 0.24) : Color.wtCard)
                 .foregroundStyle(isSelected ? .white : .primary)
                 .overlay(
                     Capsule()
@@ -1906,7 +2022,7 @@ struct StatsTabView: View {
                     let pct = min(1.0, max(0.0, (s.fairway_pct ?? 0.0) / 100.0))
                     ZStack(alignment: .leading) {
                         Capsule()
-                            .fill(Color(.secondarySystemBackground))
+                            .fill(Color.wtCardElevated)
                             .frame(height: 10)
                         Capsule()
                             .fill(Color(red: 0.08, green: 0.50, blue: 0.24))
@@ -1930,7 +2046,7 @@ struct StatsTabView: View {
                                 .font(.caption.weight(.black))
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(row.club == "Dr" ? Color.orange.opacity(0.18) : Color(.secondarySystemBackground))
+                                .background(row.club == "Dr" ? Color.orange.opacity(0.18) : Color.wtCardElevated)
                                 .foregroundStyle(row.club == "Dr" ? .orange : .primary)
                                 .clipShape(Capsule())
 
@@ -1949,7 +2065,7 @@ struct StatsTabView: View {
                             let pct = min(1.0, max(0.0, (row.fir_pct ?? 0.0) / 100.0))
                             ZStack(alignment: .leading) {
                                 Capsule()
-                                    .fill(Color(.secondarySystemBackground))
+                                    .fill(Color.wtCardElevated)
                                     .frame(height: 6)
                                 Capsule()
                                     .fill((row.fir_pct ?? 0) >= 50 ? Color.green : Color.orange)
@@ -1962,7 +2078,7 @@ struct StatsTabView: View {
             }
         }
         .padding(14)
-        .background(Color(.systemBackground))
+        .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
     }
@@ -2043,7 +2159,7 @@ struct StatsTabView: View {
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(Color.primary)
-                            .foregroundStyle(Color(.systemBackground))
+                            .foregroundStyle(Color.wtCard)
                             .clipShape(Capsule())
                             .frame(width: 58, alignment: .leading)
 
@@ -2076,7 +2192,7 @@ struct StatsTabView: View {
             }
         }
         .padding(14)
-        .background(Color(.systemBackground))
+        .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
     }
@@ -2126,7 +2242,7 @@ struct StatsTabView: View {
             }
         }
         .padding(14)
-        .background(Color(.systemBackground))
+        .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
     }
@@ -2185,14 +2301,14 @@ struct StatsTabView: View {
                         }
                     }
                     .padding(10)
-                    .background(Color(.secondarySystemBackground))
+                    .background(Color.wtCardElevated)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(14)
-        .background(Color(.systemBackground))
+        .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
     }
@@ -2208,7 +2324,7 @@ struct StatsTabView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 5)
-        .background(Color(.systemBackground))
+        .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
@@ -2260,7 +2376,7 @@ struct StatsTabView: View {
                             let ratio = maxClubAvg > 0 ? min(1.0, max(0.08, c.avg_distance_m / maxClubAvg)) : 0.1
                             ZStack(alignment: .leading) {
                                 Capsule()
-                                    .fill(Color(.secondarySystemBackground))
+                                    .fill(Color.wtCardElevated)
                                     .frame(height: 6)
                                 Capsule()
                                     .fill(Color(red: 0.08, green: 0.50, blue: 0.24))
@@ -2274,7 +2390,7 @@ struct StatsTabView: View {
             }
         }
         .padding(14)
-        .background(Color(.systemBackground))
+        .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
     }
@@ -2301,216 +2417,74 @@ struct RoundsTabView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if caddy.rounds.isEmpty {
-                    ContentUnavailableView {
-                        Label("Sin rondas registradas", systemImage: "figure.golf")
-                    } description: {
-                        Text("Crea tu primera ronda para empezar a registrar golpes y distancias en el campo.")
-                    } actions: {
-                        Button {
-                            showNewRoundSheet = true
-                        } label: {
-                            Label("Nueva Ronda", systemImage: "plus")
-                                .font(.headline.weight(.bold))
+            VStack(spacing: 0) {
+                AppTopBrandHeader(
+                    screenTitle: "Mis Rondas",
+                    trailingAction: { showNewRoundSheet = true },
+                    trailingIcon: "plus",
+                    trailingLabel: "Nueva"
+                )
+
+                Group {
+                    if caddy.rounds.isEmpty {
+                        ContentUnavailableView {
+                            Label("Sin rondas registradas", systemImage: "figure.golf")
+                        } description: {
+                            Text("Crea tu primera ronda para empezar a registrar golpes y distancias en el campo.")
+                        } actions: {
+                            Button {
+                                showNewRoundSheet = true
+                            } label: {
+                                Label("Nueva Ronda", systemImage: "plus")
+                                    .font(.headline.weight(.bold))
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(Color.wtGreen)
                         }
-                        .buttonStyle(.borderedProminent)
-                    }
-                } else {
-                    List {
+                    } else {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 14) {
                         if !activeRounds.isEmpty {
-                            Section("Ronda en Curso") {
-                                ForEach(activeRounds) { r in
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        Button {
-                                            roundToContinue = r
-                                        } label: {
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                HStack(alignment: .top) {
-                                                    Text(r.course_name ?? "Campo")
-                                                        .font(.headline.weight(.bold))
-                                                    Spacer()
-                                                    VStack(alignment: .trailing, spacing: 3) {
-                                                        Text("EN CURSO")
-                                                            .font(.caption2.weight(.black))
-                                                            .padding(.horizontal, 8)
-                                                            .padding(.vertical, 3)
-                                                            .background(Color.green.opacity(0.18))
-                                                            .foregroundStyle(.green)
-                                                            .clipShape(Capsule())
-                                                        Text("\(r.total_strokes ?? 0) golpes · \(r.total_stableford ?? 0) pts")
-                                                            .font(.caption.weight(.black).monospacedDigit())
-                                                            .foregroundStyle(.orange)
-                                                    }
-                                                }
-                                                Text("\(String((r.played_at ?? "").prefix(10))) · HCP Juego: \(r.playing_handicap ?? 0) · Hoyos cerrados: \(r.holes_closed ?? 0)/18")
-                                                    .font(.caption)
-                                                    .foregroundStyle(.secondary)
-                                            }
-                                        }
-                                        .buttonStyle(.plain)
+                                    Text("RONDA EN CURSO (\(activeRounds.count))")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.gray)
+                                        .padding(.horizontal, 4)
 
-                                        HStack(spacing: 10) {
-                                            Button {
-                                                roundToContinue = r
-                                            } label: {
-                                                Text("Continuar")
-                                                    .font(.caption.weight(.bold))
-                                                    .frame(maxWidth: .infinity)
-                                                    .padding(.vertical, 7)
-                                                    .background(Color.green.opacity(0.15))
-                                                    .foregroundStyle(.green)
-                                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                            }
-                                            .buttonStyle(.plain)
-
-                                            Button {
-                                                roundToFinish = r
-                                            } label: {
-                                                Text("Finalizar")
-                                                    .font(.caption.weight(.bold))
-                                                    .frame(maxWidth: .infinity)
-                                                    .padding(.vertical, 7)
-                                                    .background(Color.orange.opacity(0.15))
-                                                    .foregroundStyle(.orange)
-                                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                            }
-                                            .buttonStyle(.plain)
-
-                                            Button(role: .destructive) {
-                                                roundToDelete = r
-                                            } label: {
-                                                Text("Eliminar")
-                                                    .font(.caption.weight(.bold))
-                                                    .frame(maxWidth: .infinity)
-                                                    .padding(.vertical, 7)
-                                                    .background(Color.red.opacity(0.15))
-                                                    .foregroundStyle(.red)
-                                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                            }
-                                            .buttonStyle(.plain)
-                                        }
+                                    ForEach(activeRounds) { r in
+                                        walkTrackerRoundCard(r: r, isActive: true)
                                     }
-                                    .padding(.vertical, 4)
                                 }
-                            }
-                        }
 
-                        Section("Rondas Terminadas (\(finishedRounds.count))") {
-                            if finishedRounds.isEmpty {
-                                Text("Todavía no has finalizado ninguna ronda.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                ForEach(finishedRounds) { r in
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        Button {
-                                            Task {
-                                                await caddy.loadRound(roundId: r.id)
-                                                selectedTab = 0
-                                            }
-                                        } label: {
-                                            VStack(alignment: .leading, spacing: 5) {
-                                                HStack(alignment: .top, spacing: 8) {
-                                                    Text(r.course_name ?? "Campo")
-                                                        .font(.headline.weight(.bold))
-                                                        .foregroundStyle(.primary)
-                                                    Spacer()
-                                                    HStack(spacing: 6) {
-                                                        Text("\(r.total_strokes ?? 0) golpes")
-                                                            .font(.caption.weight(.black).monospacedDigit())
-                                                            .padding(.horizontal, 8)
-                                                            .padding(.vertical, 3)
-                                                            .background(Color.orange.opacity(0.16))
-                                                            .foregroundStyle(.orange)
-                                                            .clipShape(Capsule())
+                                Text("RONDAS GUARDADAS (\(finishedRounds.count))")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.gray)
+                                    .padding(.horizontal, 4)
+                                    .padding(.top, activeRounds.isEmpty ? 0 : 4)
 
-                                                        if let stb = r.total_stableford {
-                                                            Text("\(stb) pts")
-                                                                .font(.caption.weight(.black).monospacedDigit())
-                                                                .padding(.horizontal, 8)
-                                                                .padding(.vertical, 3)
-                                                                .background(Color.green.opacity(0.16))
-                                                                .foregroundStyle(.green)
-                                                                .clipShape(Capsule())
-                                                        }
-                                                    }
-                                                }
-                                                Text("\(String((r.played_at ?? "").prefix(10))) · HCP Juego: \(r.playing_handicap ?? 0) · Hoyos: \(r.holes_closed ?? 0)/18")
-                                                    .font(.caption)
-                                                    .foregroundStyle(.secondary)
-                                            }
-                                        }
-                                        .buttonStyle(.plain)
-
-                                        HStack(spacing: 10) {
-                                            Button {
-                                                Task {
-                                                    await caddy.loadRound(roundId: r.id)
-                                                    selectedTab = 0
-                                                }
-                                            } label: {
-                                                Label("Ver tarjeta", systemImage: "eye.fill")
-                                                    .font(.caption.weight(.bold))
-                                                    .frame(maxWidth: .infinity)
-                                                    .padding(.vertical, 7)
-                                                    .background(Color(.secondarySystemBackground))
-                                                    .foregroundStyle(.primary)
-                                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                            }
-                                            .buttonStyle(.plain)
-
-                                            Button(role: .destructive) {
-                                                roundToDelete = r
-                                            } label: {
-                                                Label("Eliminar", systemImage: "trash.fill")
-                                                    .font(.caption.weight(.bold))
-                                                    .frame(maxWidth: .infinity)
-                                                    .padding(.vertical, 7)
-                                                    .background(Color.red.opacity(0.15))
-                                                    .foregroundStyle(.red)
-                                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                            }
-                                            .buttonStyle(.plain)
-                                        }
-                                    }
-                                    .padding(.vertical, 4)
-                                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                        Button(role: .destructive) {
-                                            roundToDelete = r
-                                        } label: {
-                                            Label("Eliminar", systemImage: "trash")
-                                        }
-                                        Button {
-                                            Task {
-                                                await caddy.reopenRound(roundId: r.id)
-                                                selectedTab = 0
-                                            }
-                                        } label: {
-                                            Label("Reabrir", systemImage: "arrow.uturn.backward")
-                                        }
-                                        .tint(.orange)
+                                if finishedRounds.isEmpty {
+                                    Text("Todavía no has finalizado ninguna ronda.")
+                                        .font(.caption)
+                                        .foregroundStyle(.gray)
+                                        .padding(16)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(Color.wtCard)
+                                        .clipShape(RoundedRectangle(cornerRadius: 18))
+                                } else {
+                                    ForEach(finishedRounds) { r in
+                                        walkTrackerRoundCard(r: r, isActive: false)
                                     }
                                 }
                             }
+                            .padding()
                         }
-                    }
-                    .refreshable {
+                        .refreshable {
                         await caddy.refreshRounds()
                     }
                 }
             }
-            .navigationTitle("Rondas")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showNewRoundSheet = true
-                    } label: {
-                        Label("Nueva Ronda", systemImage: "plus")
-                            .font(.subheadline.weight(.bold))
-                    }
-                }
             }
+            .background(Color.wtBackground)
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showNewRoundSheet) {
                 NewRoundSheetView {
                     selectedTab = 0
@@ -2591,6 +2565,175 @@ struct RoundsTabView: View {
             }
         }
     }
+
+    @ViewBuilder
+    private func walkTrackerRoundCard(r: RoundSummaryDTO, isActive: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Button {
+                if isActive {
+                    roundToContinue = r
+                } else {
+                    Task {
+                        await caddy.loadRound(roundId: r.id)
+                        selectedTab = 0
+                    }
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color.wtGreenTint)
+                            .frame(width: 46, height: 46)
+                        Image(systemName: "figure.golf")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(Color.wtGreen)
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(r.course_name ?? "Campo de Golf")
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+
+                            if isActive {
+                                Text("EN CURSO")
+                                    .font(.system(size: 9, weight: .black))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.wtGreenTint)
+                                    .foregroundStyle(Color.wtGreen)
+                                    .clipShape(Capsule())
+                            }
+                        }
+
+                        Text("\(String((r.played_at ?? "").prefix(16)).replacingOccurrences(of: "T", with: ", ")) · HCP \(r.playing_handicap ?? 0)")
+                            .font(.caption)
+                            .foregroundStyle(.gray)
+                    }
+
+                    Spacer()
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.gray)
+                }
+            }
+            .buttonStyle(.plain)
+
+            HStack(spacing: 18) {
+                HStack(spacing: 6) {
+                    Image(systemName: "figure.golf")
+                        .font(.caption)
+                        .foregroundStyle(.gray)
+                    Text("\(r.total_strokes ?? 0)\ngolpes")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+
+                HStack(spacing: 6) {
+                    Image(systemName: "star.fill")
+                        .font(.caption)
+                        .foregroundStyle(.gray)
+                    Text("\(r.total_stableford ?? 0)\npts")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+
+                HStack(spacing: 6) {
+                    Image(systemName: "flag.fill")
+                        .font(.caption)
+                        .foregroundStyle(.gray)
+                    Text("\(r.holes_closed ?? 0)/18\nhoyos")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+
+                Spacer()
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    Task {
+                        await caddy.loadRound(roundId: r.id)
+                        selectedTab = 0
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "map")
+                        Text("Ver tarjeta")
+                    }
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 11)
+                    .background(Color.wtCardElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+
+                if isActive {
+                    Button {
+                        roundToFinish = r
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "checkmark.seal.fill")
+                            Text("Cerrar\nronda")
+                                .multilineTextAlignment(.leading)
+                        }
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color.wtGreen)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(Color.wtGreenTint)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button {
+                        Task {
+                            await caddy.reopenRound(roundId: r.id)
+                            selectedTab = 0
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.uturn.backward")
+                            Text("Reabrir\nronda")
+                                .multilineTextAlignment(.leading)
+                        }
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color.wtGreen)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(Color.wtGreenTint)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button {
+                    roundToDelete = r
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "trash")
+                        Text("Bo-\nrrar")
+                            .multilineTextAlignment(.leading)
+                    }
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Color.wtRed)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(Color.wtRedTint)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(16)
+        .background(Color.wtCard)
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.wtBorder, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+    }
 }
 
 // MARK: - Pestaña 4: Ajustes Cloudflare Access y Siri
@@ -2629,8 +2772,12 @@ struct SettingsTabView: View {
                         )
                         Task {
                             do {
-                                let ok = try await APIClient.shared.checkHealth()
-                                feedback = ok ? "✅ Conectado a Golf Caddy" : "⚠️ Respuesta inesperada"
+                                let health = try await APIClient.shared.checkHealth()
+                                caddy.isServerOnline = health.ok
+                                if let v = health.version, !v.isEmpty {
+                                    caddy.pwaVersion = v
+                                }
+                                feedback = health.ok ? "✅ Conectado a Golf Caddy (PWA \(caddy.pwaVersion))" : "⚠️ Respuesta inesperada"
                                 await caddy.flushOfflineQueue()
                                 await caddy.refreshCourses()
                                 await caddy.refreshRounds()
@@ -2664,7 +2811,11 @@ struct SettingsTabView: View {
                     .foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("Ajustes")
+            .scrollContentBackground(.hidden)
+            .background(Color.wtBackground)
+            }
+            .background(Color.wtBackground)
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 }

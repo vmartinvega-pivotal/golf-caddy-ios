@@ -127,11 +127,14 @@ final class APIClient {
         }
     }
 
-    func checkHealth() async throws -> Bool {
-        struct HealthResp: Decodable { let status: String }
+    func checkHealth() async throws -> (ok: Bool, version: String?) {
+        struct HealthResp: Decodable {
+            let status: String
+            let version: String?
+        }
         let req = try buildRequest(path: "/api/health")
         let res = try await perform(req, as: HealthResp.self)
-        return res.status == "ok"
+        return (res.status == "ok", res.version)
     }
 
     func fetchCourses() async throws -> [CourseDTO] {

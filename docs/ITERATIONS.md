@@ -85,3 +85,12 @@
 - **Qué se hizo:**
   1. **Fix de Siri al parar medición (`GolfCaddyManager.requestFreshLocationFix` + `stopShotMeasurementAsync` + `StopGolfMeasurementIntent`):** Cuando Siri ejecuta *«Para medición en GolfCaddy»* o *«Añade golpe en GolfCaddy»* tras caminar con el iPhone bloqueado, solicita una fijación fresca al chip GNSS (`requestLocation()` con espera asíncrona de hasta 3,5 s) en lugar de fallar por muestras caducadas, e informa explícitamente si no existía ninguna medición iniciada.
   2. **Altitud de salida/llegada y distancia equivalente «Plays Like» (`GPSStartAnchor` + `ShotDTO` + `FieldTabView`):** Guarda la altitud barométrica/GNSS ponderada en salida y llegada, calcula el desnivel $\Delta h$ (con zona muerta de $\pm 1,5\text{ m}$) y la distancia equivalente en llano ($+1,10\text{ m/m}$ cuesta arriba, $-0,85\text{ m/m}$ cuesta abajo), mostrándola en vivo, en el resumen de golpes y en la respuesta hablada de Siri.
+
+
+---
+
+## Iteración 10 — Estética oscura estilo WalkTracker y cabecera con versiones desplegadas (`v10`)
+- **Qué se hizo:**
+  1. **Cabecera superior unificada (`AppTopBrandHeader`):** Muestra en la franja superior el logotipo e identidad `GolfCaddy` a la izquierda y una píldora de estado a la derecha con las versiones desplegadas (`PWA v24 · iOS v10`), obteniendo la versión del backend desde `GET /api/health` (`APIClient.checkHealth()`) y mostrando debajo el título centrado de la vista (`Ronda`, `Estadísticas`, `Mis Rondas`, `Ajustes`).
+  2. **Look & Feel oscuro consistente (`WalkTracker` Dark Theme):** Aplicada paleta negro puro (`#000000`) y tarjetas gris carbón con acentos en verde esmeralda (`#22C55E`) en las 4 pestañas (`FieldTabView`, `StatsTabView`, `RoundsTabView`, `SettingsTabView`) y en la barra inferior de navegación.
+  3. **Tarjetas de `Mis Rondas` (`walkTrackerRoundCard`):** Rediseñadas con icono verde en recuadro redondeado, fecha/hora y hándicap, métricas de golpes, puntos y hoyos con iconos y 3 botones inferiores (`Ver tarjeta`, `Cerrar / Reabrir ronda`, `Borrar`).

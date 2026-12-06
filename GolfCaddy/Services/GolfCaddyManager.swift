@@ -33,6 +33,11 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published var isMeasuringGPS: Bool = false
     @Published var isAcquiringStartAnchor: Bool = false
 
+    // Versiones desplegadas (iOS + PWA backend)
+    let iosAppVersion: String = "v10"
+    @Published var pwaVersion: String = "v24"
+    @Published var isServerOnline: Bool = false
+
     // Estado de red / Cloudflare / Cola offline
     @Published var pendingQueueCount: Int = 0
     @Published var authRequiredAlert: Bool = false
@@ -66,8 +71,21 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         restoreAnchorIfNeeded()
     }
 
+    func refreshServerStatus() async {
+        do {
+            let health = try await APIClient.shared.checkHealth()
+            self.isServerOnline = health.ok
+            if let v = health.version, !v.isEmpty {
+                self.pwaVersion = v
+            }
+        } catch {
+            self.isServerOnline = false
+        }
+    }
+
     func bootstrap() async {
         await flushOfflineQueue()
+        await refreshServerStatus()
         await refreshCourses()
         await refreshRounds()
         await refreshStats()

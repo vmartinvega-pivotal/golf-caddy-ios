@@ -1,6 +1,6 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v9`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v10`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
@@ -26,7 +26,7 @@ Cliente nativo de iOS en **SwiftUI** (`v9`) conectado al backend `golf-caddy-pwa
 ## 1. Sincronizar el ZIP en tu repositorio y compilar el `.ipa` gratis
 
 ```bash
-/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v9.zip /ruta/a/tu/repo-ios \
+/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v10.zip /ruta/a/tu/repo-ios \
   --commit "feat(v4): read-only finished rounds, hole detail sheet, prefilled close hole and cleaner header" \
   --push
 ```
@@ -54,3 +54,8 @@ Cliente nativo de iOS en **SwiftUI** (`v9`) conectado al backend `golf-caddy-pwa
 ## Novedades v9
 - **Siri GPS fiable al parar medición (`StopGolfMeasurementIntent` / `AddGolfShotIntent`):** Añadida espera activa de fijación GNSS (`requestFreshLocationFix`) al parar la medición por voz tras caminar con el teléfono bloqueado, evitando respuestas vacías o de 0 m y devolviendo aviso claro si no había medición iniciada.
 - **Desnivel del golpe y distancia equivalente en llano («Plays Like»):** Captura la altitud barométrica/GNSS de salida y llegada (`elevation_delta_m`) y calcula automáticamente la distancia equivalente en llano (`plays_like_distance_m`: +1,10 m por cada metro cuesta arriba y -0,85 m por cada metro cuesta abajo), mostrándola en la pantalla principal, en la lista de golpes y en el diálogo de Siri.
+
+
+## Novedades v10
+- **Look & Feel oscuro estilo WalkTracker en las 4 pestañas (`Ronda`, `Estadísticas`, `Mis Rondas`, `Ajustes`):** Fondo negro puro (`#000000`), tarjetas gris carbón con borde sutil, acentos en verde esmeralda y tarjetas de rondas con icono verde, métricas con iconos y botones de acción tintados (`Ver tarjeta`, `Seguir / Reabrir ronda`, `Borrar`).
+- **Cabecera superior unificada (`AppTopBrandHeader`):** Muestra el nombre de la aplicación (`GolfCaddy`) arriba a la izquierda, una píldora a la derecha con el estado de conexión y las versiones desplegadas (`PWA v24 · iOS v10`), y el título centrado de cada pantalla justo debajo.
