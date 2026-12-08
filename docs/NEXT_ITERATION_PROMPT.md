@@ -36,4 +36,4 @@ Vamos a continuar con el desarrollo iterativo y sincronizado de dos proyectos co
 - [Añade aquí los cambios de PWA, o escribe "Sin cambios funcionales en PWA salvo sincronización si aplica"]
 
 **En GolfCaddy iOS:**
-- [Añade aquí cualquier otro cambio para iOS]
+- [Añade aquí cualquier otro cambio para iOS. Por favor al final dame los dos zips autocontenidos para poder descargarlos y ademas los comandos para sincronizar en el formato ./scripts/sync_from_zip.sh /mnt/c/Users/vegav/Downloads/<fichero zip> . --commit <message> --push]
