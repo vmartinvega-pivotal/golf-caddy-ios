@@ -254,6 +254,7 @@ struct FieldTabView: View {
             }
             .background(Color.wtBackground)
             .toolbar(.hidden, for: .navigationBar)
+            }
             .sheet(isPresented: $showNewRoundSheet) {
                 NewRoundSheetView()
             }
@@ -1298,10 +1299,7 @@ struct NewRoundSheetView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                AppTopBrandHeader(screenTitle: "Ajustes")
-
-                Form {
+            Form {
                 Section("Selecciona Campo") {
                     if caddy.courses.isEmpty {
                         HStack {
@@ -1448,10 +1446,7 @@ struct CloseHoleSheetView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                AppTopBrandHeader(screenTitle: "Estadísticas")
-
-                ScrollView {
+            ScrollView {
                     VStack(spacing: 14) {
                     // 1. Tarjeta Marcador Principal: Golpes Totales + Puntos HCP y Scratch
                     VStack(spacing: 12) {
@@ -1818,8 +1813,11 @@ struct StatsTabView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
+            VStack(spacing: 0) {
+                AppTopBrandHeader(screenTitle: "Estadísticas")
+
+                ScrollView {
+                    VStack(spacing: 14) {
                     if let s = caddy.stats {
                         if let courseList = s.by_course, !courseList.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -2260,57 +2258,65 @@ struct StatsTabView: View {
             }
 
             ForEach(coursesStats) { c in
-                Button {
-                    if let cid = c.course_id {
-                        selectedCourseFilter = cid
-                        caddy.selectedStatsCourseId = cid
-                        Task {
-                            await caddy.refreshStats(courseId: cid)
-                        }
-                    }
-                } label: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(c.course_name)
-                                    .font(.subheadline.weight(.black))
-                                    .foregroundStyle(.primary)
-                                    .multilineTextAlignment(.leading)
-                                Text("\(c.rounds_count) ronda\(c.rounds_count == 1 ? "" : "s") · \(c.holes_count) hoyos")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if let avgStb = c.avg_stableford_round {
-                                Text(String(format: "%.1f pts", avgStb))
-                                    .font(.caption.weight(.black).monospacedDigit())
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(Color.green.opacity(0.16))
-                                    .foregroundStyle(.green)
-                                    .clipShape(Capsule())
-                            }
-                        }
-
-                        HStack(spacing: 8) {
-                            courseMetricPill(label: "Media", value: c.avg_strokes_round != nil ? String(format: "%.1f", c.avg_strokes_round!) : "—")
-                            courseMetricPill(label: "Mejor", value: c.best_strokes_round != nil ? "\(c.best_strokes_round!)" : "—")
-                            courseMetricPill(label: "Calles", value: formatPct(c.fir_pct))
-                            courseMetricPill(label: "Putts/H", value: formatAvg(c.putts_avg))
-                            courseMetricPill(label: "Pen/R", value: formatAvg(c.penalties_per_round))
-                        }
-                    }
-                    .padding(10)
-                    .background(Color.wtCardElevated)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                }
-                .buttonStyle(.plain)
+                courseComparisonRow(c)
             }
         }
         .padding(14)
         .background(Color.wtCard)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
+    }
+
+    private func courseComparisonRow(_ c: CourseStatSummaryDTO) -> some View {
+        let mediaText = c.avg_strokes_round != nil ? String(format: "%.1f", c.avg_strokes_round!) : "—"
+        let mejorText = c.best_strokes_round != nil ? "\(c.best_strokes_round!)" : "—"
+        let roundsSuffix = c.rounds_count == 1 ? "" : "s"
+
+        return Button {
+            if let cid = c.course_id {
+                selectedCourseFilter = cid
+                caddy.selectedStatsCourseId = cid
+                Task {
+                    await caddy.refreshStats(courseId: cid)
+                }
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(c.course_name)
+                            .font(.subheadline.weight(.black))
+                            .foregroundStyle(.primary)
+                            .multilineTextAlignment(.leading)
+                        Text("\(c.rounds_count) ronda\(roundsSuffix) · \(c.holes_count) hoyos")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if let avgStb = c.avg_stableford_round {
+                        Text(String(format: "%.1f pts", avgStb))
+                            .font(.caption.weight(.black).monospacedDigit())
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.green.opacity(0.16))
+                            .foregroundStyle(.green)
+                            .clipShape(Capsule())
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    courseMetricPill(label: "Media", value: mediaText)
+                    courseMetricPill(label: "Mejor", value: mejorText)
+                    courseMetricPill(label: "Calles", value: formatPct(c.fir_pct))
+                    courseMetricPill(label: "Putts/H", value: formatAvg(c.putts_avg))
+                    courseMetricPill(label: "Pen/R", value: formatAvg(c.penalties_per_round))
+                }
+            }
+            .padding(10)
+            .background(Color.wtCardElevated)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
     }
 
     private func courseMetricPill(label: String, value: String) -> some View {
@@ -2813,9 +2819,6 @@ struct SettingsTabView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Color.wtBackground)
-            }
-            .background(Color.wtBackground)
-            .toolbar(.hidden, for: .navigationBar)
         }
     }
 }

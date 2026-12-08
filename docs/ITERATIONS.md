@@ -94,3 +94,20 @@
   1. **Cabecera superior unificada (`AppTopBrandHeader`):** Muestra en la franja superior el logotipo e identidad `GolfCaddy` a la izquierda y una píldora de estado a la derecha con las versiones desplegadas (`PWA v24 · iOS v10`), obteniendo la versión del backend desde `GET /api/health` (`APIClient.checkHealth()`) y mostrando debajo el título centrado de la vista (`Ronda`, `Estadísticas`, `Mis Rondas`, `Ajustes`).
   2. **Look & Feel oscuro consistente (`WalkTracker` Dark Theme):** Aplicada paleta negro puro (`#000000`) y tarjetas gris carbón con acentos en verde esmeralda (`#22C55E`) en las 4 pestañas (`FieldTabView`, `StatsTabView`, `RoundsTabView`, `SettingsTabView`) y en la barra inferior de navegación.
   3. **Tarjetas de `Mis Rondas` (`walkTrackerRoundCard`):** Rediseñadas con icono verde en recuadro redondeado, fecha/hora y hándicap, métricas de golpes, puntos y hoyos con iconos y 3 botones inferiores (`Ver tarjeta`, `Cerrar / Reabrir ronda`, `Borrar`).
+
+
+---
+
+## Iteración 11 — Corrección de balanceo de vistas y compilación Release (`v11`)
+- **Qué se hizo:**
+  1. **Balanceo de contenedores `VStack(spacing: 0)` y `AppTopBrandHeader` en `ContentView.swift`:** Cerrado el `VStack` en `FieldTabView`, eliminadas las cabeceras duplicadas inyectadas por error en `NewRoundSheetView` y `CloseHoleSheetView`, e incorporadas en `StatsTabView` y `SettingsTabView` para que coincidan exactamente con sus llaves de cierre.
+  2. **Optimización de *type-checking* en `StatsTabView`:** Extraída la fila de cada campo a `courseComparisonRow(_ c: CourseStatSummaryDTO)` con variables locales tipadas para evitar timeouts del compilador Swift 5 en modo Release (`-O`) en GitHub Actions.
+  3. **Sincronización de versiones (`v11` / `PWA v25`):** Actualizado `CURRENT_PROJECT_VERSION: "11"`, `iosAppVersion = "v11"` y el fallback `pwaVersion = "v25"`.
+
+
+---
+
+## Iteración 12 — Corrección de compilación Swift en `NewRoundSheetView` y `SettingsTabView` (`v12`)
+- **Qué se hizo:**
+  1. **Reparación estructural en `ContentView.swift`:** Corregida la falta de llave de cierre en `NewRoundSheetView` (retirando el envoltorio `VStack` y `AppTopBrandHeader` accidental dentro del modal) y retirada la llave extra en `SettingsTabView` para desbloquear `xcodebuild archive` en Xcode 16.4 (`-O`).
+  2. **Sincronización de versiones (`v12` / `PWA v26`):** Actualizado `CURRENT_PROJECT_VERSION` a `12` en `project.yml` y las versiones en `GolfCaddyManager.swift` (`iosAppVersion = "v12"`, `pwaVersion = "v26"`).

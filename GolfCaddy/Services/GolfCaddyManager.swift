@@ -34,8 +34,8 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published var isAcquiringStartAnchor: Bool = false
 
     // Versiones desplegadas (iOS + PWA backend)
-    let iosAppVersion: String = "v10"
-    @Published var pwaVersion: String = "v24"
+    let iosAppVersion: String = "v12"
+    @Published var pwaVersion: String = "v26"
     @Published var isServerOnline: Bool = false
 
     // Estado de red / Cloudflare / Cola offline
