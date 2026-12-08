@@ -33,7 +33,7 @@ Vamos a continuar con el desarrollo iterativo y sincronizado de dos proyectos co
 ### Objetivos de esta nueva iteración:
 
 **En Golf Caddy PWA:**
-- Sin cambios funcionales en PWA salvo sincronización de versión (`v26`) con `GolfCaddy iOS v12`.
+- Sin cambios funcionales en PWA salvo sincronización de versión (`v28`) con `GolfCaddy iOS v14`.
 
 **En GolfCaddy iOS:**
-- Compilación limpia (`exit code 0`) en GitHub Actions (`GolfCaddy-unsigned.ipa`) con `v12`.
+- Compilación limpia (`exit code 0`) en GitHub Actions (`GolfCaddy-unsigned.ipa`) con `v14`.

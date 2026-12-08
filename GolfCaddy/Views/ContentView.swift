@@ -249,12 +249,12 @@ struct FieldTabView: View {
                         // Golpes registrados en este hoyo
                         holeShotsListCard
                     }
+                    }
                     .padding()
                 }
             }
             .background(Color.wtBackground)
             .toolbar(.hidden, for: .navigationBar)
-            }
             .sheet(isPresented: $showNewRoundSheet) {
                 NewRoundSheetView()
             }

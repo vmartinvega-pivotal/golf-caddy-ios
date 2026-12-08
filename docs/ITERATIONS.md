@@ -107,7 +107,8 @@
 
 ---
 
-## Iteración 12 — Corrección de compilación Swift en `NewRoundSheetView` y `SettingsTabView` (`v12`)
+## Iteración 14 — Corrección integral de bloques y llaves en `ContentView.swift` (`v14`)
 - **Qué se hizo:**
-  1. **Reparación estructural en `ContentView.swift`:** Corregida la falta de llave de cierre en `NewRoundSheetView` (retirando el envoltorio `VStack` y `AppTopBrandHeader` accidental dentro del modal) y retirada la llave extra en `SettingsTabView` para desbloquear `xcodebuild archive` en Xcode 16.4 (`-O`).
-  2. **Sincronización de versiones (`v12` / `PWA v26`):** Actualizado `CURRENT_PROJECT_VERSION` a `12` en `project.yml` y las versiones en `GolfCaddyManager.swift` (`iosAppVersion = "v12"`, `pwaVersion = "v26"`).
+  1. **`FieldTabView` (`ContentView.swift:251-257`):** Añadida la llave de cierre del `else` de `if caddy.activeRound == nil` antes de `.padding()` y eliminada la llave extra que desplazaba `.toolbar(.hidden, for: .navigationBar)`, corrigiendo `instance member 'padding' cannot be used on type 'View'`.
+  2. **`NewRoundSheetView` y `SettingsTabView`:** Eliminado el `VStack` / `AppTopBrandHeader` accidental en `NewRoundSheetView` y retirada la llave sobrante en `SettingsTabView`.
+  3. **Sincronización de versiones (`v14` / `PWA v28`):** Actualizado `CURRENT_PROJECT_VERSION` a `14` en `project.yml` y las versiones en `GolfCaddyManager.swift` (`iosAppVersion = "v14"`, `pwaVersion = "v28"`).

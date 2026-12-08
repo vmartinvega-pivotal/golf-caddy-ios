@@ -1,6 +1,6 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v12`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v14`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
@@ -26,7 +26,7 @@ Cliente nativo de iOS en **SwiftUI** (`v12`) conectado al backend `golf-caddy-pw
 ## 1. Sincronizar el ZIP en tu repositorio y compilar el `.ipa` gratis
 
 ```bash
-/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v12.zip /ruta/a/tu/repo-ios \
+/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v14.zip /ruta/a/tu/repo-ios \
   --commit "feat(v4): read-only finished rounds, hole detail sheet, prefilled close hole and cleaner header" \
   --push
 ```
@@ -58,14 +58,14 @@ Cliente nativo de iOS en **SwiftUI** (`v12`) conectado al backend `golf-caddy-pw
 
 ## Novedades v10
 - **Look & Feel oscuro estilo WalkTracker en las 4 pestañas (`Ronda`, `Estadísticas`, `Mis Rondas`, `Ajustes`):** Fondo negro puro (`#000000`), tarjetas gris carbón con borde sutil, acentos en verde esmeralda y tarjetas de rondas con icono verde, métricas con iconos y botones de acción tintados (`Ver tarjeta`, `Seguir / Reabrir ronda`, `Borrar`).
-- **Cabecera superior unificada (`AppTopBrandHeader`):** Muestra el nombre de la aplicación (`GolfCaddy`) arriba a la izquierda, una píldora a la derecha con el estado de conexión y las versiones desplegadas (`PWA v26 · iOS v12`), y el título centrado de cada pantalla justo debajo.
+- **Cabecera superior unificada (`AppTopBrandHeader`):** Muestra el nombre de la aplicación (`GolfCaddy`) arriba a la izquierda, una píldora a la derecha con el estado de conexión y las versiones desplegadas (`PWA v28 · iOS v14`), y el título centrado de cada pantalla justo debajo.
 
 
 ## Novedades v11
 - **Corrección de compilación Release en Xcode 16.4 (`ContentView.swift`):** Corregido el balanceo de llaves de `VStack(spacing: 0)` y `AppTopBrandHeader` en `FieldTabView`, `StatsTabView`, `SettingsTabView` y los modales `NewRoundSheetView` y `CloseHoleSheetView`, y extraída la subvista `courseComparisonRow` en `StatsTabView` para acelerar la inferencia de tipos del compilador Swift 5 (`-O`).
-- **Sincronización de versiones (`PWA v26 · iOS v12`):** Actualizado `CURRENT_PROJECT_VERSION` a `11` y los indicadores de versión desplegada.
+- **Sincronización de versiones (`PWA v28 · iOS v14`):** Actualizado `CURRENT_PROJECT_VERSION` a `11` y los indicadores de versión desplegada.
 
 
-## Novedades v12
-- **Corrección crítica de compilación en `ContentView.swift` (`exit code 65`):** Eliminado el `VStack` y la cabecera duplicada `AppTopBrandHeader` dentro de `NewRoundSheetView` (restaurando la llave de cierre faltante antes de `.navigationTitle`) y eliminada la llave sobrante en `SettingsTabView`.
-- **Sincronización de versiones (`PWA v26 · iOS v12`):** Actualizado `CURRENT_PROJECT_VERSION` a `12`, `iosAppVersion` a `"v12"` y fallback `pwaVersion` a `"v26"`.
+## Novedades v14
+- **Corrección completa de llaves en `ContentView.swift` (`FieldTabView:252`, `NewRoundSheetView`, `SettingsTabView`):** Cerrado el bloque `if caddy.activeRound == nil ... else ...` antes de `.padding()` en `FieldTabView` (corrigiendo `error: instance member 'padding' cannot be used on type 'View'`), retirado el `VStack` y `AppTopBrandHeader` accidental de `NewRoundSheetView`, y retirada la llave sobrante de `SettingsTabView`.
+- **Sincronización de versiones (`PWA v28 · iOS v14`):** Actualizado `CURRENT_PROJECT_VERSION` a `14`, `iosAppVersion` a `"v14"` y fallback `pwaVersion` a `"v28"`.
