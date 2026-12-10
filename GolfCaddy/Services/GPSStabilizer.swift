@@ -1,6 +1,6 @@
 import Foundation
 
-// Same endpoint policy as gps-v29.js (seconds and metres).
+// Same endpoint policy as gps-v31.js (seconds and metres).
 struct GPSFix {
     let lat: Double
     let lon: Double
@@ -38,20 +38,50 @@ struct GPSStabilizer {
         samples.append(s)
         guard samples.count>=3, let first=samples.first, s.t-first.t>=3 else { return nil }
 
-        var w=0.0, lat=0.0, lon=0.0, aw=0.0, alt=0.0, va=0.0
+        var w=0.0, lat=0.0, lon=0.0
         for p in samples {
             let weight=1/pow(max(2,p.acc),2)
             w+=weight; lat+=p.lat*weight; lon+=p.lon*weight
-            if let a=p.altitude, let v=p.verticalAccuracy, a.isFinite, v>0, v<=25 {
-                let vw=1/pow(max(1.5,v),2)
-                aw+=vw; alt+=a*vw; va=max(va,v)
-            }
         }
+        let vertical = Self.stableAltitude(samples)
         let point=GPSFix(lat:lat/w, lon:lon/w, acc:samples.map(\.acc).max() ?? 10, t:s.t,
-                         speed:nil, altitude:aw>0 ? alt/aw : nil, verticalAccuracy:aw>0 ? va : nil)
+                         speed:nil, altitude:vertical?.altitude, verticalAccuracy:vertical?.accuracy)
         let spread=samples.map { Self.distance($0,point) }.max() ?? 0
         return GPSFix(lat:point.lat, lon:point.lon, acc:max(point.acc,spread), t:point.t,
                       speed:nil, altitude:point.altitude, verticalAccuracy:point.verticalAccuracy)
+    }
+
+    // Same vertical policy and heuristic as the web implementation.
+    static func stableAltitude(_ samples: [GPSFix]) -> (altitude: Double, accuracy: Double)? {
+        let valid = samples.filter {
+            guard let h=$0.altitude, let v=$0.verticalAccuracy else { return false }
+            return h.isFinite && v.isFinite && v>0 && v<=10
+        }
+        guard valid.count>=3, let first=valid.first, let last=valid.last, last.t-first.t>=3 else { return nil }
+        let heights=valid.compactMap(\.altitude)
+        guard let low=heights.min(), let high=heights.max(), high-low<=5 else { return nil }
+        var w=0.0, h=0.0
+        for p in valid {
+            guard let alt=p.altitude, let v=p.verticalAccuracy else { continue }
+            let weight=1/pow(max(1.5,v),2)
+            w+=weight; h+=alt*weight
+        }
+        let altitude=h/w
+        let accuracy=max(valid.compactMap(\.verticalAccuracy).max() ?? 10,
+                         heights.map { abs($0-altitude) }.max() ?? 0)
+        return (altitude,accuracy)
+    }
+
+    static func slope(_ a: GPSFix, _ b: GPSFix, meters: Int) -> (delta: Int, playsLike: Int, uncertainty: Int)? {
+        guard meters>0, let ah=a.altitude, let bh=b.altitude,
+              let av=a.verticalAccuracy, let bv=b.verticalAccuracy,
+              ah.isFinite, bh.isFinite, av.isFinite, bv.isFinite, av>0, bv>0, av<=10, bv<=10 else { return nil }
+        let raw=bh-ah
+        let uncertainty=Int(ceil(hypot(av,bv)))
+        guard raw.isFinite, abs(raw)>max(2,Double(uncertainty)), abs(raw)<10_000 else { return nil }
+        let delta=Int(raw.rounded())
+        let playsLike=max(0,Int((Double(meters)+Double(delta)*(delta>0 ? 1.10 : 0.85)).rounded()))
+        return (delta,playsLike,uncertainty)
     }
 
     static func measurement(_ a: GPSFix, _ b: GPSFix) -> (meters: Int?, uncertainty: Int) {

@@ -375,8 +375,8 @@ struct RoundSummaryDTO: Codable, Identifiable, Hashable {
     let strokes_per_hole: [Int]?
 
     var isActive: Bool {
-        let st = (status ?? "active").lowercased()
-        return st == "active" || st == "in_progress"
+        // Backend contract: only explicit active status permits play.
+        return status?.lowercased() == "active"
     }
 
     var builtHoles: [CourseHoleDTO] {
@@ -638,4 +638,5 @@ struct GPSStartAnchor: Codable {
     let timestamp: Date
     let roundId: Int?
     let holeNumber: Int?
+    var altitudeValidated: Bool? = nil
 }

@@ -51,6 +51,32 @@ struct GPSStabilizerTests {
             for t in 0...15 { precondition(f.add(pt(Double(t*3),Double(t)),now:Double(t))==nil) }
             precondition(f.add(pt(45,16),now:16)==nil)
         }
+        func endpoint(_ m: Double, _ t: Double, _ heights: [Double?], _ acc: Double = 4) -> GPSFix {
+            var f=GPSStabilizer(startedAt:t)
+            var result: GPSFix?
+            for (i, dt) in [0.0,1.0,3.0].enumerated() {
+                var point=pt(m,t+dt)
+                point.altitude=heights[i]
+                point.verticalAccuracy=acc
+                result=f.add(point,now:t+dt)
+            }
+            return result!
+        }
+        let a=endpoint(0,0,[100,101,99])
+        let up=endpoint(150,30,[110,111,109])
+        let down=endpoint(150,30,[90,91,89])
+        let uphill=GPSStabilizer.slope(a,up,meters:150)!
+        let downhill=GPSStabilizer.slope(a,down,meters:150)!
+        precondition(uphill.delta==10 && uphill.playsLike==161 && uphill.uncertainty==6)
+        precondition(downhill.delta == -10 && downhill.playsLike==142)
+        for end in [endpoint(150,30,[103,103,103]), endpoint(150,30,[110,110,110],10),
+                    endpoint(150,30,[110,111,120]), endpoint(150,30,[110,110,nil]),
+                    endpoint(150,30,[110,110,110],20)] {
+            precondition(GPSStabilizer.slope(a,end,meters:150)==nil)
+            precondition(GPSStabilizer.measurement(a,end).meters==150)
+        }
+        precondition(GPSStabilizer.slope(start,up,meters:150)==nil)
+        print("Slope: uphill, downhill, uncertainty, missing/noisy altitude, horizontal unaffected: OK")
         print("GPS: stable, stale, duplicate, poor precision, moving, outlier, timeout, short, 150 m: OK")
     }
 }

@@ -11,6 +11,9 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published var courses: [CourseDTO] = []
     @Published var rounds: [RoundSummaryDTO] = []
     @Published var activeRound: RoundDetailDTO?
+    @Published var isCheckingRounds = true
+    @Published var roundsVerified = false
+    private var isBootstrapping = false
     @Published var stats: StatsOverviewDTO?
     @Published var selectedStatsCourseId: Int? = nil
 
@@ -78,7 +81,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
 
         self.authorizationStatus = locationManager.authorizationStatus
         loadQueueCount()
-        restoreAnchorIfNeeded()
+        // Do not start location tracking until the persisted round is confirmed active.
     }
 
     func refreshServerStatus() async {
@@ -93,17 +96,30 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func bootstrap() async {
+        guard !isBootstrapping else { return }
+        isBootstrapping = true
+        isCheckingRounds = true
+        defer { isCheckingRounds = false; isBootstrapping = false }
         await flushOfflineQueue()
         await refreshServerStatus()
         await refreshCourses()
-        await refreshRounds()
-        await refreshStats()
-        if let openRound = rounds.first(where: { $0.isActive }) {
-            await loadRound(roundId: openRound.id)
-        } else {
-            if isMeasuringGPS && !rounds.isEmpty { cancelShotMeasurement() }
-            self.activeRound = nil
+        let verified = await refreshRounds()
+        if verified {
+            if let open = rounds.first(where: { $0.isActive }) {
+                roundsVerified = await loadRound(roundId: open.id, requireActive: true)
+            } else {
+                // A verified empty/closed-only list must not resurrect stale GPS state.
+                cancelShotMeasurement()
+                activeRound = nil
+            }
         }
+        await refreshStats()
+    }
+
+    private func recoverActiveRoundIfNeeded() async -> Bool {
+        if let round = activeRound?.round { return round.isActive }
+        guard await refreshRounds(), let open = rounds.first(where: { $0.isActive }) else { return false }
+        return await loadRound(roundId: open.id, requireActive: true)
     }
 
     func requestLocationPermissions() {
@@ -121,13 +137,18 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         } catch {}
     }
 
-    func refreshRounds() async {
+    @discardableResult
+    func refreshRounds() async -> Bool {
         do {
             self.rounds = try await APIClient.shared.fetchRounds()
             self.authRequiredAlert = false
+            self.roundsVerified = true
+            return true
         } catch APIError.cloudflareAuthRequired {
             self.authRequiredAlert = true
         } catch {}
+        roundsVerified = false
+        return false
     }
 
     func refreshStats(courseId: Int? = nil) async {
@@ -137,9 +158,15 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         } catch {}
     }
 
-    func loadRound(roundId: Int, preserveHole: Bool = false) async {
+    @discardableResult
+    func loadRound(roundId: Int, preserveHole: Bool = false, requireActive: Bool = false) async -> Bool {
         do {
             let detail = try await APIClient.shared.fetchRoundDetail(roundId: roundId)
+            if requireActive && !detail.round.isActive {
+                cancelShotMeasurement()
+                activeRound = nil
+                return false
+            }
             if isMeasuringGPS && (measurementRoundId != detail.round.id || !detail.round.isActive) {
                 cancelShotMeasurement()
             }
@@ -148,6 +175,9 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             }
             self.activeRound = detail
             self.authRequiredAlert = false
+            if detail.round.isActive && !isMeasuringGPS && gpsStartAnchor == nil && !preserveHole {
+                restoreAnchorIfNeeded()
+            }
             if !preserveHole {
                 let closedHoles = Set(detail.hole_scores.map { $0.hole_number })
                 let nextOpen = (1...18).first(where: { !closedHoles.contains($0) }) ?? 1
@@ -155,9 +185,11 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             } else {
                 applyDefaultClubForCurrentHole()
             }
+            return true
         } catch APIError.cloudflareAuthRequired {
             self.authRequiredAlert = true
         } catch {}
+        return false
     }
 
     // MARK: - Selección de Hoyo y Palo por defecto según el Par
@@ -192,6 +224,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     // MARK: - Ciclo de vida de la Ronda (Crear, Cerrar, Reabrir, Eliminar)
 
     func startNewRound(courseId: Int, handicapIndex: Double = 22.0) async -> Bool {
+        guard !isBootstrapping else { return false }
         requestLocationPermissions()
         do {
             let detail = try await APIClient.shared.createRound(courseId: courseId, handicapIndex: handicapIndex)
@@ -268,21 +301,6 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         return max(0, Int((Double(horizontalM) + Double(dh) * factor).rounded()))
     }
 
-    private func computeElevationDelta(anchor: GPSStartAnchor, endLocation: CLLocation?) -> Int? {
-        guard let startAlt = anchor.altitudeM,
-              let endLoc = endLocation,
-              endLoc.verticalAccuracy > 0,
-              endLoc.verticalAccuracy <= 25.0 else {
-            return nil
-        }
-        let rawDelta = endLoc.altitude - startAlt
-        // Zona muerta vertical de ±1.5 m para evitar ruido barométrico en golpes llanos
-        if abs(rawDelta) < 1.5 {
-            return 0
-        }
-        return Int(rawDelta.rounded())
-    }
-
     // MARK: - Medición: capturas independientes, posteriores a cada pulsación
 
     private func gpsFix(_ loc: CLLocation) -> GPSFix {
@@ -296,7 +314,8 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     private func anchorFix(_ anchor: GPSStartAnchor) -> GPSFix {
         GPSFix(lat: anchor.lat, lon: anchor.lon, acc: anchor.accuracyM,
                t: anchor.timestamp.timeIntervalSince1970, speed: nil,
-               altitude: anchor.altitudeM, verticalAccuracy: anchor.verticalAccuracyM)
+               altitude: anchor.altitudeValidated == true ? anchor.altitudeM : nil,
+               verticalAccuracy: anchor.altitudeValidated == true ? anchor.verticalAccuracyM : nil)
     }
 
     private func clearMeasuredDistance() {
@@ -343,10 +362,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             gpsMessage = "Permiso GPS denegado. Activa ubicación exacta en Ajustes."
             return gpsMessage
         }
-        if activeRound == nil {
-            await refreshRounds()
-            if let open = rounds.first(where: { $0.isActive }) { await loadRound(roundId: open.id) }
-        }
+        if activeRound == nil { _ = await recoverActiveRoundIfNeeded() }
         guard acquisitionID == nil, !isMeasuringGPS, !isRecordingShot,
               let round = activeRound?.round, round.isActive else {
             return "No hay ronda activa disponible o ya hay una medición."
@@ -378,7 +394,8 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         let anchor = GPSStartAnchor(lat: fix.lat, lon: fix.lon, altitudeM: fix.altitude,
                                     accuracyM: fix.acc, verticalAccuracyM: fix.verticalAccuracy,
                                     timestamp: Date(timeIntervalSince1970: fix.t),
-                                    roundId: round.id, holeNumber: measurementHole)
+                                    roundId: round.id, holeNumber: measurementHole,
+                                    altitudeValidated: fix.altitude != nil)
         gpsStartAnchor = anchor
         let persisted = persistAnchor(anchor)
         liveGPSDistanceM = 0
@@ -390,6 +407,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func stopShotMeasurementAsync() async -> String {
+        guard await recoverActiveRoundIfNeeded() else { return "No hay ronda activa verificada." }
         if !isMeasuringGPS && gpsStartAnchor == nil { restoreAnchorIfNeeded() }
         guard acquisitionID == nil else { return "Espera a que termine la estabilización actual." }
         guard let anchor = gpsStartAnchor, isMeasuringGPS else {
@@ -420,11 +438,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             return gpsMessage
         }
         let result = GPSStabilizer.measurement(anchorFix(anchor), fix)
-        let endLoc = CLLocation(coordinate: .init(latitude: fix.lat, longitude: fix.lon),
-                                altitude: fix.altitude ?? 0, horizontalAccuracy: fix.acc,
-                                verticalAccuracy: fix.verticalAccuracy ?? -1,
-                                timestamp: Date(timeIntervalSince1970: fix.t))
-        let dh = result.meters == nil ? nil : computeElevationDelta(anchor: anchor, endLocation: endLoc)
+        let slope = result.meters.flatMap { GPSStabilizer.slope(anchorFix(anchor), fix, meters: $0) }
         cancelShotMeasurement()
         measurementUncertaintyM = result.uncertainty
         guard let meters = result.meters else {
@@ -435,12 +449,12 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         manualDistanceM = meters
         finalGPSDistanceM = meters
         finalGPSFix = fix
-        lastElevationDeltaM = dh
-        if let dh, abs(dh) >= 2 { lastPlaysLikeDistanceM = computePlaysLikeDistance(horizontalM: meters, elevationDeltaM: dh) }
-        if let dh, abs(dh)>=2, let pl = lastPlaysLikeDistanceM {
-            gpsMessage = "Medido: \(meters) m · margen GPS ~\(result.uncertainty) m · desnivel \(dh) m · equivalente \(pl) m."
+        lastElevationDeltaM = slope?.delta
+        lastPlaysLikeDistanceM = slope?.playsLike
+        if let slope {
+            gpsMessage = "Horizontal: \(meters) m · desnivel \(slope.delta) m · equivalente estimado \(slope.playsLike) m."
         } else {
-            gpsMessage = "Distancia confirmada: \(meters) m · margen GPS orientativo ~\(result.uncertainty) m."
+            gpsMessage = "Horizontal: \(meters) m · margen GPS ~\(result.uncertainty) m. Desnivel no verificable; sin corrección."
         }
         statusMessage = gpsMessage
         AudioServicesPlaySystemSound(1114)
@@ -485,10 +499,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         isRecordingShot = true
         defer { isRecordingShot = false }
         if !isMeasuringGPS && gpsStartAnchor == nil { restoreAnchorIfNeeded() }
-        if activeRound == nil {
-            await refreshRounds()
-            if let open = rounds.first(where: { $0.isActive }) { await loadRound(roundId: open.id) }
-        }
+        if activeRound == nil { _ = await recoverActiveRoundIfNeeded() }
         guard let detail = activeRound, detail.round.isActive else {
             statusMessage = "No hay ninguna ronda activa."
             return statusMessage
@@ -788,20 +799,21 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         // Preview only: never write to manualDistanceM or use it when stopping.
         guard let anchor = gpsStartAnchor, fix.acc <= 10, fix.t >= anchor.timestamp.timeIntervalSince1970 else { return }
         if let last = liveSamples.last, fix.t <= last.t { return }
-        liveSamples = Array((liveSamples.filter { fix.t-$0.t <= 4 } + [fix]).suffix(3))
-        let weights = liveSamples.map { 1 / pow(max(2, $0.acc), 2) }
+        liveSamples = Array((liveSamples.filter { fix.t-$0.t <= 4 } + [fix]).suffix(10))
+        let recent = Array(liveSamples.suffix(3))
+        let weights = recent.map { 1 / pow(max(2, $0.acc), 2) }
         let totalWeight = weights.reduce(0, +)
-        let lat = zip(liveSamples, weights).reduce(0.0) { $0 + $1.0.lat * $1.1 } / totalWeight
-        let lon = zip(liveSamples, weights).reduce(0.0) { $0 + $1.0.lon * $1.1 } / totalWeight
-        let preview = GPSFix(lat: lat, lon: lon, acc: fix.acc, t: fix.t, speed: fix.speed)
+        let lat = zip(recent, weights).reduce(0.0) { $0 + $1.0.lat * $1.1 } / totalWeight
+        let lon = zip(recent, weights).reduce(0.0) { $0 + $1.0.lon * $1.1 } / totalWeight
+        let alt = GPSStabilizer.stableAltitude(liveSamples)
+        let preview = GPSFix(lat: lat, lon: lon, acc: fix.acc, t: fix.t, speed: fix.speed,
+                             altitude: alt?.altitude, verticalAccuracy: alt?.accuracy)
         let raw = GPSStabilizer.distance(anchorFix(anchor), preview)
         let deadzone = max(3.5, hypot(anchor.accuracyM, fix.acc))
         liveGPSDistanceM = raw <= deadzone ? 0 : Int(raw.rounded())
-        let dh = computeElevationDelta(anchor: anchor, endLocation: loc)
-        liveElevationDeltaM = dh
-        if let distance = liveGPSDistanceM, let dh, abs(dh)>=2 {
-            livePlaysLikeDistanceM = computePlaysLikeDistance(horizontalM: distance, elevationDeltaM: dh)
-        } else { livePlaysLikeDistanceM = nil }
+        let slope = liveGPSDistanceM.flatMap { GPSStabilizer.slope(anchorFix(anchor), preview, meters: $0) }
+        liveElevationDeltaM = slope?.delta
+        livePlaysLikeDistanceM = slope?.playsLike
     }
 
     // MARK: - Cola Offline en Disco
@@ -863,6 +875,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     private func restoreAnchorIfNeeded() {
+        guard let round = activeRound?.round, round.isActive else { return }
         guard let data = try? Data(contentsOf: anchorFileURL),
               let anchor = try? JSONDecoder().decode(GPSStartAnchor.self, from: data),
               let roundId = anchor.roundId, let hole = anchor.holeNumber,
@@ -870,7 +883,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             clearAnchor()
             return
         }
-        if let round = activeRound?.round, round.id != roundId || !round.isActive { clearAnchor(); return }
+        if round.id != roundId { clearAnchor(); return }
         self.measurementRoundId = roundId
         self.measurementHole = hole
         self.currentHoleNumber = hole

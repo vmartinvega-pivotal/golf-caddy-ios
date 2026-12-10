@@ -220,7 +220,18 @@ struct FieldTabView: View {
                         }
                     }
 
-                    if caddy.activeRound == nil {
+                    if caddy.isCheckingRounds && caddy.activeRound == nil {
+                        ProgressView("Comprobando rondas…")
+                            .padding()
+                    } else if caddy.activeRound == nil && !caddy.roundsVerified {
+                        VStack(spacing: 12) {
+                            Text("No se pudo verificar si hay una ronda activa.")
+                                .font(.subheadline)
+                            Button("Reintentar") { Task { await caddy.bootstrap() } }
+                                .font(.subheadline.bold())
+                        }
+                        .padding()
+                    } else if caddy.activeRound == nil {
                         noActiveRoundCard
                     } else {
                         // Selector de Hoyo con Par, Distancia, HCP y golpes extra (+2 / +1 / +0)
@@ -914,7 +925,7 @@ struct FieldTabView: View {
                         .foregroundStyle(isUp ? .orange : .cyan)
                     Spacer()
                     if pl > 0 {
-                        Text("Equivale a \(pl) m en llano")
+                        Text("Equiv. ≈\(pl) m en llano")
                             .font(.caption.weight(.black))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)

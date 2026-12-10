@@ -1,6 +1,6 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v30`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v31`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
@@ -26,8 +26,8 @@ Cliente nativo de iOS en **SwiftUI** (`v30`) conectado al backend `golf-caddy-pw
 ## 1. Sincronizar el ZIP en tu repositorio y compilar el `.ipa` gratis
 
 ```bash
-/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v30.zip /ruta/a/tu/repo-ios \
-  --commit "fix(v30): verify release and deployment versions" \
+/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v31.zip /ruta/a/tu/repo-ios \
+  --commit "fix(v31): verify active rounds and reliable slope" \
   --push
 ```
 
@@ -86,3 +86,10 @@ Cliente nativo de iOS en **SwiftUI** (`v30`) conectado al backend `golf-caddy-pw
 - `python3 scripts/release_version.py` valida e informa la versión de este repositorio.
 - `python3 tests/release_test.py` comprueba empaquetado y rechazo de inconsistencias.
 - CI verifica el CFBundleVersion del archivo compilado antes de publicar el IPA. Ajustes consulta la versión instalada y la real del servidor, sin caché.
+
+
+## Novedades v31 — Rondas activas y desnivel fiable
+- El arranque solo recupera rondas con estado activo explícito y verificado en el servidor; una ronda cerrada permanece en el historial.
+- La PWA no reintenta automáticamente crear/reabrir rondas y conserva las solicitudes antiguas apartadas de la cola de envío.
+- Distancia GPS horizontal sin cambios; el desnivel y equivalente estimado se guardan por separado únicamente si la altitud de ambos puntos se estabiliza y supera su margen combinado de error.
+- Equivalente orientativo: +1,10 m por metro de subida / -0,85 m por metro de bajada; pendiente no verificable no invalida una distancia horizontal fiable. No incluye viento, palo ni trayectoria.

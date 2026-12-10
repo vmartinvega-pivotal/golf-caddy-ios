@@ -145,12 +145,14 @@ final class APIClient {
     }
 
     func fetchRounds() async throws -> [RoundSummaryDTO] {
-        let req = try buildRequest(path: "/api/rounds")
+        var req = try buildRequest(path: "/api/rounds?_v=\(UUID().uuidString)")
+        req.cachePolicy = .reloadIgnoringLocalCacheData
         return try await perform(req, as: [RoundSummaryDTO].self)
     }
 
     func fetchRoundDetail(roundId: Int) async throws -> RoundDetailDTO {
-        let req = try buildRequest(path: "/api/rounds/\(roundId)")
+        var req = try buildRequest(path: "/api/rounds/\(roundId)?_v=\(UUID().uuidString)")
+        req.cachePolicy = .reloadIgnoringLocalCacheData
         return try await perform(req, as: RoundDetailDTO.self)
     }
 
