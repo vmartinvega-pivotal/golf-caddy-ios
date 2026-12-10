@@ -765,6 +765,7 @@ struct FieldTabView: View {
 
                 Button {
                     caddy.isGoodShot = false
+                    caddy.cancelShotMeasurement()
                 } label: {
                     Text("✕ Malo (Solo suma)")
                         .font(.caption.weight(.black))
@@ -838,19 +839,24 @@ struct FieldTabView: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.secondary)
 
-                    TextField("0", value: $caddy.manualDistanceM, format: .number)
-                        .keyboardType(.numberPad)
-                        .focused($isDistanceInputFocused)
-                        .multilineTextAlignment(.center)
-                        .font(.system(size: 30, weight: .black, design: .rounded).monospacedDigit())
-                        .frame(minWidth: 72)
-                        .onChange(of: caddy.manualDistanceM) { _, newValue in
-                            if newValue < 0 {
-                                caddy.manualDistanceM = 0
-                            } else if newValue > 450 {
-                                caddy.manualDistanceM = 450
+                    if caddy.isMeasuringGPS {
+                        Text(caddy.liveGPSDistanceM.map { "≈\($0)" } ?? "—")
+                            .font(.system(size: 30, weight: .black, design: .rounded).monospacedDigit())
+                            .frame(minWidth: 72)
+                    } else {
+                        TextField("0", value: Binding(
+                            get: { caddy.manualDistanceM },
+                            set: { value in
+                                caddy.manualDistanceM = min(450, max(0, value))
+                                caddy.useManualDistance()
                             }
-                        }
+                        ), format: .number)
+                            .keyboardType(.numberPad)
+                            .focused($isDistanceInputFocused)
+                            .multilineTextAlignment(.center)
+                            .font(.system(size: 30, weight: .black, design: .rounded).monospacedDigit())
+                            .frame(minWidth: 72)
+                    }
 
                     Text("m")
                         .font(.title3.weight(.black))
@@ -866,7 +872,7 @@ struct FieldTabView: View {
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 14))
                 .onTapGesture {
-                    isDistanceInputFocused = true
+                    if !caddy.isMeasuringGPS { isDistanceInputFocused = true }
                 }
 
                 if isDistanceInputFocused {
@@ -882,6 +888,7 @@ struct FieldTabView: View {
                 } else if caddy.manualDistanceM > 0 {
                     Button {
                         caddy.manualDistanceM = 0
+                        caddy.useManualDistance()
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.title3)
@@ -922,13 +929,20 @@ struct FieldTabView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }
 
+            Text(caddy.gpsMessage)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
             if caddy.isMeasuringGPS {
                 HStack(spacing: 8) {
                     Button {
                         isDistanceInputFocused = false
-                        _ = caddy.stopShotMeasurement()
+                        Task { _ = await caddy.stopShotMeasurementAsync() }
                     } label: {
-                        Label("2. Parar medición en bola", systemImage: "stop.circle.fill")
+                        Label(caddy.isAcquiringStartAnchor ? "Estabilizando salida…" :
+                              (caddy.isAcquiringEndAnchor ? "Estabilizando llegada…" : "2. Parar medición en bola"),
+                              systemImage: "stop.circle.fill")
                             .font(.subheadline.weight(.black))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 13)
@@ -936,6 +950,7 @@ struct FieldTabView: View {
                             .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
+                    .disabled(caddy.isAcquiringStartAnchor || caddy.isAcquiringEndAnchor || caddy.isRecordingShot)
 
                     Button("✕") {
                         caddy.cancelShotMeasurement()
@@ -948,7 +963,7 @@ struct FieldTabView: View {
             } else {
                 Button {
                     isDistanceInputFocused = false
-                    _ = caddy.startShotMeasurement()
+                    Task { _ = await caddy.startShotMeasurementAsync() }
                 } label: {
                     Label("1. Iniciar medición salida GPS", systemImage: "location.fill")
                         .font(.subheadline.weight(.black))
@@ -958,6 +973,7 @@ struct FieldTabView: View {
                         .foregroundStyle(.primary)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
+                .disabled(caddy.isRecordingShot)
             }
         }
         .padding(12)
@@ -981,6 +997,7 @@ struct FieldTabView: View {
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
             }
+            .disabled(caddy.isRecordingShot || caddy.isAcquiringStartAnchor || caddy.isAcquiringEndAnchor)
 
             Button {
                 prepareCloseHoleModal()
@@ -994,6 +1011,7 @@ struct FieldTabView: View {
                     .foregroundStyle(Color.wtCard)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
             }
+            .disabled(caddy.isRecordingShot || caddy.isAcquiringStartAnchor || caddy.isAcquiringEndAnchor)
         }
     }
 
@@ -2755,6 +2773,17 @@ struct SettingsTabView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Versiones") {
+                    LabeledContent("iOS instalada", value: caddy.iosAppVersion)
+                    LabeledContent("PWA desplegada (servidor)", value: caddy.pwaVersion)
+                    Button("Actualizar versiones") {
+                        Task { await caddy.refreshServerStatus() }
+                    }
+                    Text(caddy.isServerOnline ? "Consultado al servidor configurado." : "Servidor sin verificar. No se presupone su versión.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("Servidor Golf Caddy (Docker + Tunnel)") {
                     TextField("https://golf.vicentemartinvega.com", text: $serverURL)
                         .keyboardType(.URL)
@@ -2780,14 +2809,14 @@ struct SettingsTabView: View {
                             do {
                                 let health = try await APIClient.shared.checkHealth()
                                 caddy.isServerOnline = health.ok
-                                if let v = health.version, !v.isEmpty {
-                                    caddy.pwaVersion = v
-                                }
+                                caddy.pwaVersion = health.ok ? (health.version ?? "No informada") : "Sin verificar"
                                 feedback = health.ok ? "✅ Conectado a Golf Caddy (PWA \(caddy.pwaVersion))" : "⚠️ Respuesta inesperada"
                                 await caddy.flushOfflineQueue()
                                 await caddy.refreshCourses()
                                 await caddy.refreshRounds()
                             } catch {
+                                caddy.isServerOnline = false
+                                caddy.pwaVersion = "Sin verificar"
                                 feedback = "❌ \(error.localizedDescription)"
                             }
                         }
@@ -2817,6 +2846,7 @@ struct SettingsTabView: View {
                     .foregroundStyle(.secondary)
                 }
             }
+            .task { await caddy.refreshServerStatus() }
             .scrollContentBackground(.hidden)
             .background(Color.wtBackground)
         }

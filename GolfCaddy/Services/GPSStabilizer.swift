@@ -1,0 +1,62 @@
+import Foundation
+
+// Same endpoint policy as gps-v29.js (seconds and metres).
+struct GPSFix {
+    let lat: Double
+    let lon: Double
+    let acc: Double
+    let t: Double
+    let speed: Double?
+    var altitude: Double? = nil
+    var verticalAccuracy: Double? = nil
+}
+
+struct GPSStabilizer {
+    let startedAt: Double
+    private(set) var samples: [GPSFix] = []
+
+    static func distance(_ a: GPSFix, _ b: GPSFix) -> Double {
+        let rad = Double.pi / 180
+        let h = pow(sin((b.lat-a.lat)*rad/2),2) +
+            cos(a.lat*rad)*cos(b.lat*rad)*pow(sin((b.lon-a.lon)*rad/2),2)
+        return 6_371_000 * 2 * asin(sqrt(min(1,max(0,h))))
+    }
+
+    mutating func add(_ s: GPSFix, now: Double) -> GPSFix? {
+        guard s.lat.isFinite, s.lon.isFinite, s.acc.isFinite, s.t.isFinite,
+              abs(s.lat)<=90, abs(s.lon)<=180, s.t>=startedAt,
+              now-s.t<=3, s.t<=now+0.5, s.acc>0,
+              s.t<=startedAt+15, now<=startedAt+15 else { return nil }
+        samples.removeAll { s.t-$0.t>6 }
+        if let last = samples.last, s.t<=last.t { return nil }
+        if s.acc>10 || (s.speed ?? -1)>0.8 {
+            samples.removeAll()
+            return nil
+        }
+        if samples.contains(where: { Self.distance($0,s)>5 }) ||
+            (samples.last.map { s.t-$0.t>2.5 } ?? false) { samples.removeAll() }
+        samples.append(s)
+        guard samples.count>=3, let first=samples.first, s.t-first.t>=3 else { return nil }
+
+        var w=0.0, lat=0.0, lon=0.0, aw=0.0, alt=0.0, va=0.0
+        for p in samples {
+            let weight=1/pow(max(2,p.acc),2)
+            w+=weight; lat+=p.lat*weight; lon+=p.lon*weight
+            if let a=p.altitude, let v=p.verticalAccuracy, a.isFinite, v>0, v<=25 {
+                let vw=1/pow(max(1.5,v),2)
+                aw+=vw; alt+=a*vw; va=max(va,v)
+            }
+        }
+        let point=GPSFix(lat:lat/w, lon:lon/w, acc:samples.map(\.acc).max() ?? 10, t:s.t,
+                         speed:nil, altitude:aw>0 ? alt/aw : nil, verticalAccuracy:aw>0 ? va : nil)
+        let spread=samples.map { Self.distance($0,point) }.max() ?? 0
+        return GPSFix(lat:point.lat, lon:point.lon, acc:max(point.acc,spread), t:point.t,
+                      speed:nil, altitude:point.altitude, verticalAccuracy:point.verticalAccuracy)
+    }
+
+    static func measurement(_ a: GPSFix, _ b: GPSFix) -> (meters: Int?, uncertainty: Int) {
+        let raw=distance(a,b)
+        let uncertainty=Int(ceil(hypot(a.acc,b.acc)))
+        return (raw<=max(3.5,Double(uncertainty)) ? nil : Int(raw.rounded()), uncertainty)
+    }
+}

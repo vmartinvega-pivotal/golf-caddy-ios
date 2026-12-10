@@ -1,6 +1,6 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v14`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v29`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
@@ -26,8 +26,8 @@ Cliente nativo de iOS en **SwiftUI** (`v14`) conectado al backend `golf-caddy-pw
 ## 1. Sincronizar el ZIP en tu repositorio y compilar el `.ipa` gratis
 
 ```bash
-/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v14.zip /ruta/a/tu/repo-ios \
-  --commit "feat(v4): read-only finished rounds, hole detail sheet, prefilled close hole and cleaner header" \
+/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v29.zip /ruta/a/tu/repo-ios \
+  --commit "feat(v29): stable GPS endpoint measurements and version settings" \
   --push
 ```
 
@@ -69,3 +69,13 @@ Cliente nativo de iOS en **SwiftUI** (`v14`) conectado al backend `golf-caddy-pw
 ## Novedades v14
 - **Corrección completa de llaves en `ContentView.swift` (`FieldTabView:252`, `NewRoundSheetView`, `SettingsTabView`):** Cerrado el bloque `if caddy.activeRound == nil ... else ...` antes de `.padding()` en `FieldTabView` (corrigiendo `error: instance member 'padding' cannot be used on type 'View'`), retirado el `VStack` y `AppTopBrandHeader` accidental de `NewRoundSheetView`, y retirada la llave sobrante de `SettingsTabView`.
 - **Sincronización de versiones (`PWA v28 · iOS v14`):** Actualizado `CURRENT_PROJECT_VERSION` a `14`, `iosAppVersion` a `"v14"` y fallback `pwaVersion` a `"v28"`.
+
+    
+## Novedades v29 — Medición GPS y Ajustes
+- Marca salida estando quieto junto a la bola. Espera la confirmación (mínimo 3 s de muestras estables; máximo 15 s). Camina hasta la bola y pulsa llegada una vez quieras fijarla. No se guardan distancias provisionales.
+- Ambos extremos exigen precisión horizontal ≤10 m y muestras recientes, compactas, sin movimiento apreciable. Si llegada no se estabiliza, reintenta: se conserva la salida. La distancia es directa entre puntos, no distancia recorrida.
+- El margen GPS es orientativo, no exactitud garantizada. Si la distancia es menor que el margen, introduce manualmente o registra sin metros para no alterar las medias.
+- En iOS, Ajustes muestra la versión instalada real y la versión PWA consultada al servidor; Siri usa la misma estabilización. En PWA, Rondas → Ajustes · Versiones muestra cliente abierto, servidor y entrega iOS asociada (no la instalación remota).
+- Al actualizar desde iOS anterior, completa/cancela cualquier golpe en curso: las anclas del formato anterior no se recuperan, pero las rondas guardadas se conservan.
+- No uses `--clean` para una actualización normal: borra la base SQLite del servidor.
+- CI ejecuta pruebas del algoritmo Swift antes de generar el IPA; comprobar resultado en Actions.

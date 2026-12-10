@@ -19,6 +19,11 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
+      - name: Test GPS stabilization
+        run: |
+          swiftc GolfCaddy/Services/GPSStabilizer.swift tests/GPSStabilizerTests.swift -o "$RUNNER_TEMP/gps-tests"
+          "$RUNNER_TEMP/gps-tests"
+
       - name: Build unsigned .xcarchive
         run: |
           xcodebuild             -project GolfCaddy.xcodeproj             -scheme GolfCaddy             -configuration Release             -sdk iphoneos             -destination 'generic/platform=iOS'             -archivePath "$RUNNER_TEMP/GolfCaddy.xcarchive"             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             CODE_SIGN_IDENTITY=""             DEVELOPMENT_TEAM=""             archive

@@ -52,7 +52,7 @@ struct AddGolfShotIntent: AppIntent {
             inFairway: inFairway,
             penalties: penalties
         )
-        return .result(dialog: "Golpe añadido. \(summary)")
+        return .result(dialog: "\(summary)")
     }
 }
 

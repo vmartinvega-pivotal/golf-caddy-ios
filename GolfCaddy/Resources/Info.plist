@@ -26,11 +26,11 @@
     <dict/>
     <key>UISupportedInterfaceOrientations</key>
     <array>
-        <key>UIInterfaceOrientationPortrait</key>
+        <string>UIInterfaceOrientationPortrait</string>
     </array>
     <key>UIBackgroundModes</key>
     <array>
-        <key>location</key>
+        <string>location</string>
     </array>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>GolfCaddy necesita tu ubicación GPS para medir la distancia exacta de tus golpes en el campo.</string>

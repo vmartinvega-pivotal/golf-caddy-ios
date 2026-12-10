@@ -636,4 +636,6 @@ struct GPSStartAnchor: Codable {
     let accuracyM: Double
     let verticalAccuracyM: Double?
     let timestamp: Date
+    let roundId: Int?
+    let holeNumber: Int?
 }
