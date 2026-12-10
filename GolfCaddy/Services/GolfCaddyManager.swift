@@ -49,6 +49,8 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         .map { "v\($0)" } ?? "No informada"
     @Published var pwaVersion: String = "Sin verificar"
     @Published var isServerOnline: Bool = false
+    @Published private(set) var serverStatusError: String?
+    private var serverStatusRequest = 0
 
     // Estado de red / Cloudflare / Cola offline
     @Published var pendingQueueCount: Int = 0
@@ -88,14 +90,27 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         // Do not start location tracking until the persisted round is confirmed active.
     }
 
+    func invalidateServerStatus() {
+        serverStatusRequest += 1
+        isServerOnline = false
+        pwaVersion = "Sin verificar"
+        serverStatusError = nil
+    }
+
     func refreshServerStatus() async {
+        serverStatusRequest += 1
+        let request = serverStatusRequest
         do {
             let health = try await APIClient.shared.checkHealth()
+            guard request == serverStatusRequest, !Task.isCancelled else { return }
             self.isServerOnline = health.ok
             self.pwaVersion = health.ok ? (health.version ?? "No informada") : "Sin verificar"
+            self.serverStatusError = health.ok ? nil : "⚠️ Respuesta inesperada"
         } catch {
+            guard request == serverStatusRequest, !Task.isCancelled else { return }
             self.isServerOnline = false
             self.pwaVersion = "Sin verificar"
+            self.serverStatusError = "❌ \(error.localizedDescription)"
         }
     }
 

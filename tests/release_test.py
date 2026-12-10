@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (repo/"docs/ITERATIONS.md").open("a").write("\nReferencia histórica v999\n")
     result=subprocess.run(["bash","scripts/pack_zip.sh"],cwd=repo,capture_output=True,text=True)
     assert result.returncode==0,result.stderr
-    assert (tmp/"golf-caddy-ios-v32.zip").exists()
+    assert (tmp/"golf-caddy-ios-v33.zip").exists()
     result=subprocess.run(["bash","scripts/pack_zip.sh","v999"],cwd=repo,capture_output=True,text=True)
     assert result.returncode!=0
     p=repo/"project.yml"

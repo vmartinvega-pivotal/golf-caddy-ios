@@ -17,7 +17,7 @@ private extension Color {
     static let amberBadge = Color.wtNeutral.opacity(0.14)
 }
 
-// MARK: - Cabecera Superior Unificada (Nombre App + Versiones PWA/iOS + Título de Pantalla)
+// MARK: - Cabecera Superior Unificada (Nombre App + Online/Offline + Título de Pantalla)
 
 struct AppTopBrandHeader: View {
     @EnvironmentObject var caddy: GolfCaddyManager
@@ -61,20 +61,24 @@ struct AppTopBrandHeader: View {
                     .buttonStyle(.plain)
                 }
 
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(caddy.isServerOnline ? Color.wtGreen : Color.wtWarning)
-                        .frame(width: 7, height: 7)
-
-                    Text("PWA \(caddy.pwaVersion) · iOS \(caddy.iosAppVersion)")
-                        .font(.caption2.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.92))
+                Button {
+                    Task { await caddy.refreshServerStatus() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(caddy.isServerOnline ? Color.wtGreen : Color.wtRed)
+                            .frame(width: 7, height: 7)
+                        Text(caddy.isServerOnline ? "Online" : "Offline")
+                            .font(.caption2.bold())
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.wtCardElevated)
+                    .clipShape(Capsule())
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Color.wtCard)
-                .overlay(Capsule().stroke(Color.wtBorder, lineWidth: 1))
-                .clipShape(Capsule())
+                .buttonStyle(.plain)
+                .accessibilityLabel(caddy.isServerOnline ? "Servidor Online" : "Servidor Offline")
+                .accessibilityHint("Toca para comprobar la conexión")
             }
 
             ZStack {
@@ -114,6 +118,7 @@ struct AppTopBrandHeader: View {
 
 struct ContentView: View {
     @EnvironmentObject var caddy: GolfCaddyManager
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab: Int = 0
     @State private var showCloudflareLogin = false
 
@@ -154,6 +159,19 @@ struct ContentView: View {
         }
         .tint(Color.wtGreen)
         .preferredColorScheme(.dark)
+        // Check the backend on foreground and periodically during use.
+        // SwiftUI cancels this task when the scene becomes inactive.
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await caddy.refreshServerStatus()
+                do { try await Task.sleep(nanoseconds: 30_000_000_000) }
+                catch { break }
+            }
+        }
+        .onChange(of: selectedTab) { _, _ in
+            Task { await caddy.refreshServerStatus() }
+        }
         .sheet(isPresented: $showCloudflareLogin) {
             CloudflareLoginSheet {
                 Task {
@@ -2765,83 +2783,83 @@ struct SettingsTabView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Versiones") {
-                    LabeledContent("iOS instalada", value: caddy.iosAppVersion)
-                    LabeledContent("PWA desplegada (servidor)", value: caddy.pwaVersion)
-                    Button("Actualizar versiones") {
-                        Task { await caddy.refreshServerStatus() }
+            VStack(spacing: 0) {
+                AppTopBrandHeader(screenTitle: "Ajustes")
+                Form {
+                    Section("Versiones") {
+                        LabeledContent("iOS instalada", value: caddy.iosAppVersion)
+                        LabeledContent("PWA desplegada (servidor)", value: caddy.pwaVersion)
+                        Button("Actualizar versiones") {
+                            Task { await caddy.refreshServerStatus() }
+                        }
+                        Text(caddy.isServerOnline ? "Consultado al servidor configurado." : "Servidor sin verificar. No se presupone su versión.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
-                    Text(caddy.isServerOnline ? "Consultado al servidor configurado." : "Servidor sin verificar. No se presupone su versión.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
 
-                Section("Servidor Golf Caddy (Docker + Tunnel)") {
-                    TextField("https://golf.vicentemartinvega.com", text: $serverURL)
-                        .keyboardType(.URL)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                }
+                    Section("Servidor Golf Caddy (Docker + Tunnel)") {
+                        TextField("https://golf.vicentemartinvega.com", text: $serverURL)
+                            .keyboardType(.URL)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                    }
 
-                Section {
-                    TextField("CF-Access-Client-Id", text: $clientId)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                    SecureField("CF-Access-Client-Secret", text: $clientSecret)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
+                    Section {
+                        TextField("CF-Access-Client-Id", text: $clientId)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                        SecureField("CF-Access-Client-Secret", text: $clientSecret)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
 
-                    Button("Guardar Token y Probar Conexión") {
-                        APIClient.shared.saveCredentials(
-                            baseURL: serverURL,
-                            clientId: clientId,
-                            clientSecret: clientSecret
-                        )
-                        Task {
-                            do {
-                                let health = try await APIClient.shared.checkHealth()
-                                caddy.isServerOnline = health.ok
-                                caddy.pwaVersion = health.ok ? (health.version ?? "No informada") : "Sin verificar"
-                                feedback = health.ok ? "✅ Conectado a Golf Caddy (PWA \(caddy.pwaVersion))" : "⚠️ Respuesta inesperada"
-                                await caddy.flushOfflineQueue()
-                                await caddy.refreshCourses()
-                                await caddy.refreshRounds()
-                            } catch {
-                                caddy.isServerOnline = false
-                                caddy.pwaVersion = "Sin verificar"
-                                feedback = "❌ \(error.localizedDescription)"
+                        Button("Guardar Token y Probar Conexión") {
+                            APIClient.shared.saveCredentials(
+                                baseURL: serverURL,
+                                clientId: clientId,
+                                clientSecret: clientSecret
+                            )
+                            caddy.invalidateServerStatus()
+                            Task {
+                                await caddy.refreshServerStatus()
+                                if caddy.isServerOnline {
+                                    feedback = "✅ Conectado a Golf Caddy (PWA \(caddy.pwaVersion))"
+                                    await caddy.flushOfflineQueue()
+                                    await caddy.refreshCourses()
+                                    await caddy.refreshRounds()
+                                } else {
+                                    feedback = caddy.serverStatusError ?? "❌ No se pudo conectar"
+                                }
                             }
                         }
-                    }
-                    .fontWeight(.bold)
+                        .fontWeight(.bold)
 
-                    if let fb = feedback {
-                        Text(fb).font(.caption)
+                        if let fb = feedback {
+                            Text(fb).font(.caption)
+                        }
+                    } header: {
+                        Text("Cloudflare Service Token")
+                    } footer: {
+                        Text("Crea un Service Token en Cloudflare Zero Trust → Access → Service Auth y asígnalo a golf.vicentemartinvega.com para que Siri y el GPS nunca se bloqueen por caducidad de sesión.")
                     }
-                } header: {
-                    Text("Cloudflare Service Token")
-                } footer: {
-                    Text("Crea un Service Token en Cloudflare Zero Trust → Access → Service Auth y asígnalo a golf.vicentemartinvega.com para que Siri y el GPS nunca se bloqueen por caducidad de sesión.")
-                }
 
-                Section("Comandos de voz con Siri") {
-                    Button("Activar permiso GPS «Siempre»") {
-                        caddy.requestLocationPermissions()
+                    Section("Comandos de voz con Siri") {
+                        Button("Activar permiso GPS «Siempre»") {
+                            caddy.requestLocationPermissions()
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("• «Oye Siri, inicia medición en GolfCaddy»")
+                            Text("• «Oye Siri, para medición en GolfCaddy»")
+                            Text("• «Oye Siri, añade golpe en GolfCaddy» (palo, calle/fuera)")
+                            Text("• «Oye Siri, cierra hoyo en GolfCaddy»")
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("• «Oye Siri, inicia medición en GolfCaddy»")
-                        Text("• «Oye Siri, para medición en GolfCaddy»")
-                        Text("• «Oye Siri, añade golpe en GolfCaddy» (palo, calle/fuera)")
-                        Text("• «Oye Siri, cierra hoyo en GolfCaddy»")
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 }
+                .scrollContentBackground(.hidden)
             }
-            .task { await caddy.refreshServerStatus() }
-            .scrollContentBackground(.hidden)
             .background(Color.wtBackground)
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 }

@@ -1,6 +1,6 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v32`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v33`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
@@ -26,8 +26,8 @@ Cliente nativo de iOS en **SwiftUI** (`v32`) conectado al backend `golf-caddy-pw
 ## 1. Sincronizar el ZIP en tu repositorio y compilar el `.ipa` gratis
 
 ```bash
-/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v32.zip /ruta/a/tu/repo-ios \
-  --commit "feat(v32): refine interface and stats" \
+/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v33.zip /ruta/a/tu/repo-ios \
+  --commit "fix(v33): unify connection header and settings" \
   --push
 ```
 
@@ -101,3 +101,9 @@ Cliente nativo de iOS en **SwiftUI** (`v32`) conectado al backend `golf-caddy-pw
 - Comparativa por campo: golpes medios y mejor vuelta solo sobre tarjetas con 18 hoyos registrados; parcial no equivale a vuelta completa. Se conservan campos antiguos de API para clientes previos.
 - Penalizaciones: tarjeta cerrada prevalece sobre golpes del mismo hoyo; en hoyos sin tarjeta se suman las penalizaciones de golpes detallados. Se excluye Par 3 de estadísticas de calle.
 - Sin cambios en la medición GPS, desnivel, flujo de ronda, Siri, SQLite ni credenciales.
+
+
+## Novedades v33 — Cabecera Online/Offline y Ajustes
+- iOS: cabecera común GolfCaddy con píldora Online/Offline (punto verde/rojo, como WalkTracker v11), título centrado en las cuatro pestañas, incluido Ajustes.
+- Versiones iOS instalada y PWA desplegada permanecen en la primera sección de Ajustes, consultadas al servidor con las etiquetas vigentes.
+- Estado real del backend mediante /api/health sin caché; comprobación al abrir/volver a primer plano, al seleccionar pestaña en iOS, al recuperar conexión en PWA, cada 30 segundos aproximadamente mientras se usa la app y al tocar el indicador. Cola offline separada, sin modificar los mecanismos de registro.
