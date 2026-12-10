@@ -13,6 +13,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Validate release version
+        run: python3 scripts/release_version.py
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -30,6 +33,13 @@ jobs:
 
       - name: Package unsigned IPA for SideStore
         run: |
+          expected="$(python3 scripts/release_version.py)"
+          actual="v$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$RUNNER_TEMP/GolfCaddy.xcarchive/Products/Applications/GolfCaddy.app/Info.plist")"
+          if [ "$actual" != "$expected" ]; then
+            echo "Version mismatch: expected=$expected, archive=$actual" >&2
+            exit 1
+          fi
+          echo "Verified archive build $actual"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -r "$RUNNER_TEMP/GolfCaddy.xcarchive/Products/Applications/GolfCaddy.app" "$RUNNER_TEMP/ipa/Payload/"
           cd "$RUNNER_TEMP/ipa"

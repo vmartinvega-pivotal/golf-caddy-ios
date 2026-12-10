@@ -5,27 +5,27 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-REPO_NAME="$(basename "$REPO_ROOT")"
+REPO_NAME="golf-caddy-ios"
 
-# Detectar versión desde argumento (ej: ./scripts/pack_zip.sh v13) o desde docs/ITERATIONS.md
-VERSION="${1:-}"
-if [[ -z "$VERSION" && -f "docs/ITERATIONS.md" ]]; then
-  VERSION="$(grep -oE 'v[0-9]+' docs/ITERATIONS.md | sort -V | tail -n 1 || true)"
+# La etiqueta ZIP se deriva del código ejecutable, no del historial.
+VERSION="$(python3 "$REPO_ROOT/scripts/release_version.py")"
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "$VERSION" ) ]]; then
+  echo "ERROR: versión solicitada '${1:-}' no coincide con código '$VERSION'." >&2
+  exit 1
 fi
-VERSION="${VERSION:-v1}"
 
 OUT_DIR="$(dirname "$REPO_ROOT")"
 ZIP_NAME="${REPO_NAME}-${VERSION}.zip"
 ZIP_PATH="${OUT_DIR}/${ZIP_NAME}"
+TMP_DIR="$(mktemp -d "$OUT_DIR/.golf-pack.XXXXXX")"
+trap 'rm -rf "$TMP_DIR"' EXIT
 
-# Eliminar zip previo con el mismo nombre si existiera
-rm -f "$ZIP_PATH"
-
-echo "Empaquetando '${REPO_NAME}' (${VERSION}) en: ${ZIP_PATH}"
+echo "Empaquetando '${REPO_NAME}' ($VERSION) en: $ZIP_PATH"
 
 # Crear ZIP autocontenido excluyendo artefactos locales, git, entornos virtuales y builds
-zip -rq "$ZIP_PATH" . \
+zip -rq "$TMP_DIR/$ZIP_NAME" . \
   -x ".git/*" \
+  -x ".env" \
   -x ".DS_Store" \
   -x "*/.DS_Store" \
   -x "__pycache__/*" \
@@ -45,5 +45,8 @@ zip -rq "$ZIP_PATH" . \
   -x "*.xcworkspace/*" \
   -x "*.ipa" \
   -x "*.zip"
+
+unzip -tq "$TMP_DIR/$ZIP_NAME"
+mv -f "$TMP_DIR/$ZIP_NAME" "$ZIP_PATH"
 
 echo "Listo: ${ZIP_PATH} ($(du -h "$ZIP_PATH" | cut -f1))"

@@ -132,8 +132,9 @@ final class APIClient {
             let status: String
             let version: String?
         }
-        var req = try buildRequest(path: "/api/health")
+        var req = try buildRequest(path: "/api/health?_v=\(UUID().uuidString)")
         req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
         let res = try await perform(req, as: HealthResp.self)
         return (res.status == "ok", res.version)
     }

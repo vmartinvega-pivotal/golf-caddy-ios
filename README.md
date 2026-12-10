@@ -1,6 +1,6 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v29`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v30`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
@@ -26,8 +26,8 @@ Cliente nativo de iOS en **SwiftUI** (`v29`) conectado al backend `golf-caddy-pw
 ## 1. Sincronizar el ZIP en tu repositorio y compilar el `.ipa` gratis
 
 ```bash
-/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v29.zip /ruta/a/tu/repo-ios \
-  --commit "feat(v29): stable GPS endpoint measurements and version settings" \
+/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v30.zip /ruta/a/tu/repo-ios \
+  --commit "fix(v30): verify release and deployment versions" \
   --push
 ```
 
@@ -79,3 +79,10 @@ Cliente nativo de iOS en **SwiftUI** (`v29`) conectado al backend `golf-caddy-pw
 - Al actualizar desde iOS anterior, completa/cancela cualquier golpe en curso: las anclas del formato anterior no se recuperan, pero las rondas guardadas se conservan.
 - No uses `--clean` para una actualización normal: borra la base SQLite del servidor.
 - CI ejecuta pruebas del algoritmo Swift antes de generar el IPA; comprobar resultado en Actions.
+
+
+## Novedades v30 — Versiones verificadas
+- `./scripts/pack_zip.sh` usa la versión del código ejecutable, no la del historial. Si se pasa un número de versión incorrecto, aborta.
+- `python3 scripts/release_version.py` valida e informa la versión de este repositorio.
+- `python3 tests/release_test.py` comprueba empaquetado y rechazo de inconsistencias.
+- CI verifica el CFBundleVersion del archivo compilado antes de publicar el IPA. Ajustes consulta la versión instalada y la real del servidor, sin caché.
