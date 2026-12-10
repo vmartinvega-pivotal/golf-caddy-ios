@@ -187,9 +187,12 @@ final class APIClient {
         _ = try await sendRaw(req)
     }
 
-    func fetchStats(courseId: Int? = nil) async throws -> StatsOverviewDTO {
-        let path = courseId != nil ? "/api/stats?course_id=\(courseId!)" : "/api/stats"
-        let req = try buildRequest(path: path)
+    func fetchStats(courseId: Int? = nil, roundId: Int? = nil) async throws -> StatsOverviewDTO {
+        var path = "/api/stats?_v=\(Int(Date().timeIntervalSince1970 * 1000))"
+        if let rid = roundId { path += "&round_id=\(rid)" }
+        else if let cid = courseId { path += "&course_id=\(cid)" }
+        var req = try buildRequest(path: path)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
         return try await perform(req, as: StatsOverviewDTO.self)
     }
 }

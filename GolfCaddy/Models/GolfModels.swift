@@ -573,6 +573,10 @@ struct CourseStatSummaryDTO: Codable, Identifiable {
     let course_name: String
     let rounds_count: Int
     let holes_count: Int
+    let complete_rounds_count: Int?
+    let avg_strokes_complete: Double?
+    let best_strokes_complete: Int?
+    let avg_stableford_18: Double?
     let avg_strokes_round: Double?
     let best_strokes_round: Int?
     let avg_stableford_round: Double?
@@ -601,6 +605,10 @@ struct StatsOverviewDTO: Codable {
     let fairway_attempts: Int?
     let driver_fairway_pct: Double?
     let driver_holes_count: Int?
+    let driver_fairway_hits: Int?
+    let stableford_total: Int?
+    let score_total: Int?
+    let net_score_total: Int?
     let fairway_by_club: [FairwayClubStatDTO]?
     let gir_pct: Double?
     let gir_count: Int?

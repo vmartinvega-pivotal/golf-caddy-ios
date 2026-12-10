@@ -1,6 +1,6 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v31`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v32`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
@@ -26,8 +26,8 @@ Cliente nativo de iOS en **SwiftUI** (`v31`) conectado al backend `golf-caddy-pw
 ## 1. Sincronizar el ZIP en tu repositorio y compilar el `.ipa` gratis
 
 ```bash
-/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v31.zip /ruta/a/tu/repo-ios \
-  --commit "fix(v31): verify active rounds and reliable slope" \
+/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v32.zip /ruta/a/tu/repo-ios \
+  --commit "feat(v32): refine interface and stats" \
   --push
 ```
 
@@ -93,3 +93,11 @@ Cliente nativo de iOS en **SwiftUI** (`v31`) conectado al backend `golf-caddy-pw
 - La PWA no reintenta automáticamente crear/reabrir rondas y conserva las solicitudes antiguas apartadas de la cola de envío.
 - Distancia GPS horizontal sin cambios; el desnivel y equivalente estimado se guardan por separado únicamente si la altitud de ambos puntos se estabiliza y supera su margen combinado de error.
 - Equivalente orientativo: +1,10 m por metro de subida / -0,85 m por metro de bajada; pendiente no verificable no invalida una distancia horizontal fiable. No incluye viento, palo ni trayectoria.
+
+
+## Novedades v32 — Estética sobria y estadísticas comparables
+- Verde bosque como acento, superficies neutras, tipografía menos pesada, estados de selección legibles por texto y rojo/ámbar reservados para incidencias. PWA clara e iOS oscuro, manteniendo su modo de color anterior.
+- Estadísticas: filtros de ronda e histórico por campo, Stableford total y normalizado /18 hoyos, Bruto/Neto vs par, calles globales y con Driver, GIR, recuperación, juego corto por par, distribución mediante barras y distancias horizontales por palo (media, rango y tamaño de muestra).
+- Comparativa por campo: golpes medios y mejor vuelta solo sobre tarjetas con 18 hoyos registrados; parcial no equivale a vuelta completa. Se conservan campos antiguos de API para clientes previos.
+- Penalizaciones: tarjeta cerrada prevalece sobre golpes del mismo hoyo; en hoyos sin tarjeta se suman las penalizaciones de golpes detallados. Se excluye Par 3 de estadísticas de calle.
+- Sin cambios en la medición GPS, desnivel, flujo de ronda, Siri, SQLite ni credenciales.

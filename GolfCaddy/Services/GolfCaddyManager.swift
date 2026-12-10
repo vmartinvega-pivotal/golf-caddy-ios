@@ -16,6 +16,10 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     private var isBootstrapping = false
     @Published var stats: StatsOverviewDTO?
     @Published var selectedStatsCourseId: Int? = nil
+    @Published var selectedStatsRoundId: Int? = nil
+    @Published var statsLoading = false
+    @Published var statsError = false
+    private var statsRequest = 0
 
     // Estado del hoyo y golpe en curso
     @Published var currentHoleNumber: Int = 1
@@ -151,11 +155,22 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         return false
     }
 
-    func refreshStats(courseId: Int? = nil) async {
-        let effectiveCourseId = courseId ?? selectedStatsCourseId
+    func refreshStats() async {
+        statsRequest += 1
+        let request = statsRequest
+        let courseId = selectedStatsCourseId
+        let roundId = selectedStatsRoundId
+        statsLoading = true
+        statsError = false
         do {
-            self.stats = try await APIClient.shared.fetchStats(courseId: effectiveCourseId)
-        } catch {}
+            let result = try await APIClient.shared.fetchStats(courseId: courseId, roundId: roundId)
+            guard request == statsRequest else { return }
+            stats = result
+        } catch {
+            guard request == statsRequest else { return }
+            statsError = true
+        }
+        statsLoading = false
     }
 
     @discardableResult

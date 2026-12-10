@@ -1,17 +1,20 @@
 import SwiftUI
 
-// MARK: - Paleta Dark Theme (Estilo WalkTracker)
+// MARK: - Paleta Golf Caddy · carbón, verde y estados semánticos
 
 private extension Color {
-    static let wtBackground = Color.black
-    static let wtCard = Color(red: 0.11, green: 0.11, blue: 0.12)
-    static let wtCardElevated = Color(red: 0.15, green: 0.15, blue: 0.17)
+    static let wtBackground = Color(red: 0.055, green: 0.075, blue: 0.065)
+    static let wtCard = Color(red: 0.105, green: 0.135, blue: 0.12)
+    static let wtCardElevated = Color(red: 0.16, green: 0.20, blue: 0.18)
     static let wtBorder = Color.white.opacity(0.08)
-    static let wtGreen = Color(red: 0.13, green: 0.77, blue: 0.37)
-    static let wtGreenTint = Color(red: 0.13, green: 0.77, blue: 0.37).opacity(0.18)
-    static let wtRed = Color(red: 0.94, green: 0.27, blue: 0.27)
-    static let wtRedTint = Color(red: 0.94, green: 0.27, blue: 0.27).opacity(0.16)
-    static let amberBadge = Color.orange.opacity(0.18)
+    static let wtGreen = Color(red: 0.56, green: 0.77, blue: 0.64)
+    static let wtGreenTint = Color(red: 0.56, green: 0.77, blue: 0.64).opacity(0.18)
+    static let wtRed = Color(red: 0.88, green: 0.48, blue: 0.46)
+    static let wtRedTint = Color(red: 0.88, green: 0.48, blue: 0.46).opacity(0.16)
+    static let wtAction = Color(red: 0.157, green: 0.388, blue: 0.298)
+    static let wtNeutral = Color(red: 0.68, green: 0.73, blue: 0.70)
+    static let wtWarning = Color(red: 0.91, green: 0.72, blue: 0.42)
+    static let amberBadge = Color.wtNeutral.opacity(0.14)
 }
 
 // MARK: - Cabecera Superior Unificada (Nombre App + Versiones PWA/iOS + Título de Pantalla)
@@ -37,7 +40,7 @@ struct AppTopBrandHeader: View {
                     }
 
                     Text("GolfCaddy")
-                        .font(.title3.weight(.black))
+                        .font(.title3.weight(.semibold))
                         .foregroundStyle(.white)
                 }
 
@@ -48,11 +51,11 @@ struct AppTopBrandHeader: View {
                         Task { await caddy.flushOfflineQueue() }
                     } label: {
                         Text("Cola (\(caddy.pendingQueueCount))")
-                            .font(.caption2.weight(.black))
+                            .font(.caption2.weight(.semibold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 5)
-                            .background(Color.orange.opacity(0.22))
-                            .foregroundStyle(.orange)
+                            .background(Color.wtWarning.opacity(0.16))
+                            .foregroundStyle(Color.wtWarning)
                             .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -60,7 +63,7 @@ struct AppTopBrandHeader: View {
 
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(caddy.isServerOnline ? Color.wtGreen : Color.orange)
+                        .fill(caddy.isServerOnline ? Color.wtGreen : Color.wtWarning)
                         .frame(width: 7, height: 7)
 
                     Text("PWA \(caddy.pwaVersion) · iOS \(caddy.iosAppVersion)")
@@ -117,7 +120,7 @@ struct ContentView: View {
     init() {
         let tabAppearance = UITabBarAppearance()
         tabAppearance.configureWithOpaqueBackground()
-        tabAppearance.backgroundColor = UIColor.black
+        tabAppearance.backgroundColor = UIColor(red: 0.055, green: 0.075, blue: 0.065, alpha: 1)
         tabAppearance.shadowColor = UIColor.white.withAlphaComponent(0.08)
         UITabBar.appearance().standardAppearance = tabAppearance
         UITabBar.appearance().scrollEdgeAppearance = tabAppearance
@@ -214,8 +217,8 @@ struct FieldTabView: View {
                             }
                             .padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.orange.opacity(0.18))
-                            .foregroundStyle(.orange)
+                            .background(Color.wtNeutral.opacity(0.18))
+                            .foregroundStyle(Color.wtNeutral)
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                         }
                     }
@@ -345,10 +348,10 @@ struct FieldTabView: View {
         VStack(spacing: 16) {
             Image(systemName: "figure.golf")
                 .font(.system(size: 46))
-                .foregroundStyle(Color(red: 0.08, green: 0.50, blue: 0.24))
+                .foregroundStyle(Color.wtAction)
 
             Text("No hay ninguna ronda en curso")
-                .font(.title3.weight(.black))
+                .font(.title3.weight(.semibold))
 
             Text("Inicia una nueva ronda seleccionando campo y hándicap, o consulta tus rondas terminadas en el historial.")
                 .font(.subheadline)
@@ -359,10 +362,10 @@ struct FieldTabView: View {
                 showNewRoundSheet = true
             } label: {
                 Label("Iniciar Nueva Ronda", systemImage: "plus.circle.fill")
-                    .font(.headline.weight(.black))
+                    .font(.headline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
-                    .background(Color(red: 0.08, green: 0.50, blue: 0.24))
+                    .background(Color.wtAction)
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
             }
@@ -435,10 +438,10 @@ struct FieldTabView: View {
 
             VStack(spacing: 2) {
                 Text("HOYO")
-                    .font(.caption2.weight(.heavy))
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Text("\(caddy.currentHoleNumber)")
-                    .font(.title.weight(.black))
+                    .font(.title.weight(.semibold))
             }
 
             Spacer()
@@ -448,7 +451,7 @@ struct FieldTabView: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .center, spacing: 6) {
                         Text("Par \(meta.par)")
-                            .font(.caption.weight(.black))
+                            .font(.caption.weight(.semibold))
                             .padding(.horizontal, 9)
                             .padding(.vertical, 3)
                             .background(Color.primary)
@@ -462,19 +465,19 @@ struct FieldTabView: View {
 
                     VStack(alignment: .center, spacing: 6) {
                         Text("\(meta.distance_m) m")
-                            .font(.caption.weight(.black))
+                            .font(.caption.weight(.semibold))
                             .padding(.horizontal, 9)
                             .padding(.vertical, 3)
-                            .background(Color.green.opacity(0.18))
-                            .foregroundStyle(.green)
+                            .background(Color.wtGreen.opacity(0.18))
+                            .foregroundStyle(Color.wtGreen)
                             .clipShape(Capsule())
 
                         Text(extra >= 0 ? "+\(extra)" : "\(extra)")
-                            .font(.caption.weight(.black))
+                            .font(.caption.weight(.semibold))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 3)
                             .background(Color.amberBadge)
-                            .foregroundStyle(Color.orange)
+                            .foregroundStyle(Color.wtNeutral)
                             .clipShape(Capsule())
                     }
                 }
@@ -545,7 +548,7 @@ struct FieldTabView: View {
         return VStack(spacing: 12) {
             HStack(alignment: .center, spacing: 8) {
                 Text(caddy.activeRound?.round.course_name ?? "Ronda")
-                    .font(.headline.weight(.black))
+                    .font(.headline.weight(.semibold))
                     .lineLimit(2)
 
                 Spacer()
@@ -555,7 +558,7 @@ struct FieldTabView: View {
                         caddy.exitRoundView()
                     } label: {
                         Label("Salir", systemImage: "xmark.circle.fill")
-                            .font(.subheadline.weight(.black))
+                            .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 7)
                             .background(Color.white.opacity(0.22))
@@ -570,20 +573,20 @@ struct FieldTabView: View {
                 // Bloque 1: Golpes Hoyo / Total
                 VStack(spacing: 3) {
                     Text("GOLPES H\(caddy.currentHoleNumber) / TOT")
-                        .font(.system(size: 10, weight: .heavy))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.75))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("\(holeStrokes)")
-                            .font(.system(size: 24, weight: .black, design: .rounded).monospacedDigit())
+                            .font(.system(size: 24, weight: .semibold, design: .rounded).monospacedDigit())
                             .foregroundStyle(.white)
                         Text("/")
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white.opacity(0.5))
                         Text("\(totalUpToHere)")
-                            .font(.system(size: 24, weight: .black, design: .rounded).monospacedDigit())
-                            .foregroundStyle(.orange)
+                            .font(.system(size: 24, weight: .semibold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(Color.wtNeutral)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -595,53 +598,53 @@ struct FieldTabView: View {
                 // Bloque 2: Puntos HCP Hoyo / Total
                 VStack(spacing: 3) {
                     Text("PTS HCP H\(caddy.currentHoleNumber) / TOT")
-                        .font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(.green.opacity(0.95))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.wtGreen.opacity(0.95))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("\(holeHcpPts)")
-                            .font(.system(size: 24, weight: .black, design: .rounded).monospacedDigit())
-                            .foregroundStyle(.green)
+                            .font(.system(size: 24, weight: .semibold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(Color.wtGreen)
                         Text("/")
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white.opacity(0.5))
                         Text("\(totalHcpPts)")
-                            .font(.system(size: 24, weight: .black, design: .rounded).monospacedDigit())
-                            .foregroundStyle(.green)
+                            .font(.system(size: 24, weight: .semibold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(Color.wtGreen)
                     }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
                 .padding(.horizontal, 6)
-                .background(Color.green.opacity(0.16))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.green.opacity(0.35), lineWidth: 1))
+                .background(Color.wtGreen.opacity(0.16))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.wtGreen.opacity(0.35), lineWidth: 1))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
                 // Bloque 3: Puntos Scratch Hoyo / Total
                 VStack(spacing: 3) {
                     Text("SCRATCH H\(caddy.currentHoleNumber) / TOT")
-                        .font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(.cyan.opacity(0.95))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.wtNeutral.opacity(0.95))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("\(holeScratchPts)")
-                            .font(.system(size: 24, weight: .black, design: .rounded).monospacedDigit())
-                            .foregroundStyle(.cyan)
+                            .font(.system(size: 24, weight: .semibold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(Color.wtNeutral)
                         Text("/")
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white.opacity(0.5))
                         Text("\(totalScratchPts)")
-                            .font(.system(size: 24, weight: .black, design: .rounded).monospacedDigit())
-                            .foregroundStyle(.cyan)
+                            .font(.system(size: 24, weight: .semibold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(Color.wtNeutral)
                     }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
                 .padding(.horizontal, 6)
-                .background(Color.cyan.opacity(0.14))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.cyan.opacity(0.35), lineWidth: 1))
+                .background(Color.wtNeutral.opacity(0.14))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.wtNeutral.opacity(0.35), lineWidth: 1))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             }
 
@@ -650,7 +653,7 @@ struct FieldTabView: View {
                     caddy.exitRoundView()
                 } label: {
                     Label("Salir de la ronda (Volver a inicio)", systemImage: "rectangle.portrait.and.arrow.right")
-                        .font(.subheadline.weight(.black))
+                        .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .background(Color.white.opacity(0.18))
@@ -664,11 +667,11 @@ struct FieldTabView: View {
                         showFinishRoundConfirm = true
                     } label: {
                         Label("Finalizar Ronda", systemImage: "checkmark.seal.fill")
-                            .font(.caption.weight(.black))
+                            .font(.caption.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
-                            .background(Color.green.opacity(0.28))
-                            .foregroundStyle(.green)
+                            .background(Color.wtGreen.opacity(0.28))
+                            .foregroundStyle(Color.wtGreen)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
 
@@ -676,18 +679,18 @@ struct FieldTabView: View {
                         showDeleteRoundConfirm = true
                     } label: {
                         Label("Eliminar Ronda", systemImage: "trash.fill")
-                            .font(.caption.weight(.black))
+                            .font(.caption.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
-                            .background(Color.red.opacity(0.25))
-                            .foregroundStyle(.red)
+                            .background(Color.wtRed.opacity(0.25))
+                            .foregroundStyle(Color.wtRed)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
                 }
             }
         }
         .padding(12)
-        .background(Color(red: 0.06, green: 0.09, blue: 0.16))
+        .background(Color.wtCard)
         .foregroundStyle(.white)
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }
@@ -701,8 +704,8 @@ struct FieldTabView: View {
                 Spacer()
                 if let stb = currentHoleScore?.stableford_points {
                     Text("\(stb) pts")
-                        .font(.caption.weight(.black))
-                        .foregroundStyle(.green)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.wtGreen)
                 }
             }
 
@@ -710,7 +713,7 @@ struct FieldTabView: View {
                 showHoleDetailSheet = true
             } label: {
                 Label("Ver detalle del hoyo \(caddy.currentHoleNumber)", systemImage: "doc.text.magnifyingglass")
-                    .font(.subheadline.weight(.black))
+                    .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                     .background(Color.primary)
@@ -727,11 +730,11 @@ struct FieldTabView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("1. PALO")
-                    .font(.caption2.weight(.heavy))
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Text(caddy.selectedClub.spokenName)
-                    .font(.caption.weight(.black))
+                    .font(.caption.weight(.semibold))
             }
 
             LazyVGrid(columns: clubColumns, spacing: 8) {
@@ -740,7 +743,7 @@ struct FieldTabView: View {
                         caddy.selectedClub = club
                     } label: {
                         Text(club.rawValue)
-                            .font(.subheadline.weight(.black))
+                            .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 11)
                             .background(caddy.selectedClub == club ? Color.primary : Color.wtCardElevated)
@@ -758,7 +761,7 @@ struct FieldTabView: View {
     private var shotOutcomeCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("2. RESULTADO Y DIRECCIÓN")
-                .font(.caption2.weight(.heavy))
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 8) {
@@ -766,10 +769,10 @@ struct FieldTabView: View {
                     caddy.isGoodShot = true
                 } label: {
                     Text("✓ Bueno (Media)")
-                        .font(.caption.weight(.black))
+                        .font(.caption.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(caddy.isGoodShot ? Color(red: 0.08, green: 0.50, blue: 0.24) : Color.wtCardElevated)
+                        .background(caddy.isGoodShot ? Color.wtAction : Color.wtCardElevated)
                         .foregroundStyle(caddy.isGoodShot ? .white : .primary)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
@@ -779,10 +782,10 @@ struct FieldTabView: View {
                     caddy.cancelShotMeasurement()
                 } label: {
                     Text("✕ Malo (Solo suma)")
-                        .font(.caption.weight(.black))
+                        .font(.caption.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(!caddy.isGoodShot ? Color.red : Color.wtCardElevated)
+                        .background(!caddy.isGoodShot ? Color.wtNeutral.opacity(0.30) : Color.wtCardElevated)
                         .foregroundStyle(!caddy.isGoodShot ? .white : .primary)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
@@ -792,24 +795,24 @@ struct FieldTabView: View {
                 Button {
                     caddy.fairwayHit = true
                 } label: {
-                    Text("🟢 Calle")
-                        .font(.caption.weight(.black))
+                    Text("✓ Calle")
+                        .font(.caption.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
-                        .background(caddy.fairwayHit ? Color.green.opacity(0.22) : Color.wtCardElevated)
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(caddy.fairwayHit ? Color.green : .clear, lineWidth: 2))
+                        .background(caddy.fairwayHit ? Color.wtGreen.opacity(0.22) : Color.wtCardElevated)
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(caddy.fairwayHit ? Color.wtGreen : .clear, lineWidth: 2))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
 
                 Button {
                     caddy.fairwayHit = false
                 } label: {
-                    Text("🟠 Fuera")
-                        .font(.caption.weight(.black))
+                    Text("Fuera")
+                        .font(.caption.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
-                        .background(!caddy.fairwayHit ? Color.orange.opacity(0.22) : Color.wtCardElevated)
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(!caddy.fairwayHit ? Color.orange : .clear, lineWidth: 2))
+                        .background(!caddy.fairwayHit ? Color.wtNeutral.opacity(0.22) : Color.wtCardElevated)
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(!caddy.fairwayHit ? Color.wtNeutral : .clear, lineWidth: 2))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
 
@@ -834,13 +837,13 @@ struct FieldTabView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("3. DISTANCIA DEL GOLPE")
-                    .font(.caption2.weight(.heavy))
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 if let acc = caddy.currentAccuracyM {
                     Text("GPS ±\(acc) m")
                         .font(.caption2.bold())
-                        .foregroundStyle(acc <= 10 ? .green : .orange)
+                        .foregroundStyle(acc <= 10 ? Color.wtGreen : Color.wtWarning)
                 }
             }
 
@@ -852,7 +855,7 @@ struct FieldTabView: View {
 
                     if caddy.isMeasuringGPS {
                         Text(caddy.liveGPSDistanceM.map { "≈\($0)" } ?? "—")
-                            .font(.system(size: 30, weight: .black, design: .rounded).monospacedDigit())
+                            .font(.system(size: 30, weight: .semibold, design: .rounded).monospacedDigit())
                             .frame(minWidth: 72)
                     } else {
                         TextField("0", value: Binding(
@@ -865,12 +868,12 @@ struct FieldTabView: View {
                             .keyboardType(.numberPad)
                             .focused($isDistanceInputFocused)
                             .multilineTextAlignment(.center)
-                            .font(.system(size: 30, weight: .black, design: .rounded).monospacedDigit())
+                            .font(.system(size: 30, weight: .semibold, design: .rounded).monospacedDigit())
                             .frame(minWidth: 72)
                     }
 
                     Text("m")
-                        .font(.title3.weight(.black))
+                        .font(.title3.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity)
@@ -879,7 +882,7 @@ struct FieldTabView: View {
                 .background(Color.wtCardElevated)
                 .overlay(
                     RoundedRectangle(cornerRadius: 14)
-                        .stroke(isDistanceInputFocused ? Color(red: 0.08, green: 0.50, blue: 0.24) : Color.clear, lineWidth: 2)
+                        .stroke(isDistanceInputFocused ? Color.wtAction : Color.clear, lineWidth: 2)
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 14))
                 .onTapGesture {
@@ -890,10 +893,10 @@ struct FieldTabView: View {
                     Button("Listo") {
                         isDistanceInputFocused = false
                     }
-                    .font(.subheadline.weight(.black))
+                    .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 14)
                     .frame(height: 52)
-                    .background(Color(red: 0.08, green: 0.50, blue: 0.24))
+                    .background(Color.wtAction)
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                 } else if caddy.manualDistanceM > 0 {
@@ -919,18 +922,18 @@ struct FieldTabView: View {
                 let isUp = dh > 0
                 HStack(spacing: 8) {
                     Image(systemName: isUp ? "arrow.up.right.circle.fill" : "arrow.down.right.circle.fill")
-                        .foregroundStyle(isUp ? .orange : .cyan)
+                        .foregroundStyle(Color.wtNeutral)
                     Text(isUp ? "Cuesta arriba: +\(dh) m" : "Cuesta abajo: \(dh) m")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(isUp ? .orange : .cyan)
+                        .foregroundStyle(Color.wtNeutral)
                     Spacer()
                     if pl > 0 {
                         Text("Equiv. ≈\(pl) m en llano")
-                            .font(.caption.weight(.black))
+                            .font(.caption.weight(.semibold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background((isUp ? Color.orange : Color.cyan).opacity(0.16))
-                            .foregroundStyle(isUp ? .orange : .cyan)
+                            .background((Color.wtNeutral).opacity(0.16))
+                            .foregroundStyle(Color.wtNeutral)
                             .clipShape(Capsule())
                     }
                 }
@@ -954,10 +957,10 @@ struct FieldTabView: View {
                         Label(caddy.isAcquiringStartAnchor ? "Estabilizando salida…" :
                               (caddy.isAcquiringEndAnchor ? "Estabilizando llegada…" : "2. Parar medición en bola"),
                               systemImage: "stop.circle.fill")
-                            .font(.subheadline.weight(.black))
+                            .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 13)
-                            .background(Color.orange)
+                            .background(Color.wtAction)
                             .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
@@ -966,7 +969,7 @@ struct FieldTabView: View {
                     Button("✕") {
                         caddy.cancelShotMeasurement()
                     }
-                    .font(.headline.weight(.black))
+                    .font(.headline.weight(.semibold))
                     .frame(width: 46, height: 46)
                     .background(Color.wtCardElevated)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
@@ -977,7 +980,7 @@ struct FieldTabView: View {
                     Task { _ = await caddy.startShotMeasurementAsync() }
                 } label: {
                     Label("1. Iniciar medición salida GPS", systemImage: "location.fill")
-                        .font(.subheadline.weight(.black))
+                        .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 13)
                         .background(Color.wtCardElevated)
@@ -1001,10 +1004,10 @@ struct FieldTabView: View {
                 }
             } label: {
                 Label("AÑADIR GOLPE", systemImage: "plus.circle.fill")
-                    .font(.subheadline.weight(.black))
+                    .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
-                    .background(Color(red: 0.08, green: 0.50, blue: 0.24))
+                    .background(Color.wtAction)
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
             }
@@ -1015,7 +1018,7 @@ struct FieldTabView: View {
                 showCloseHoleSheet = true
             } label: {
                 Label("CERRAR HOYO", systemImage: "flag.checkered")
-                    .font(.subheadline.weight(.black))
+                    .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .background(Color.primary)
@@ -1086,13 +1089,13 @@ struct FieldTabView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("GOLPES EN HOYO \(caddy.currentHoleNumber) (\(holeShots.count))")
-                    .font(.caption2.weight(.heavy))
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 if let cs = closedScore {
                     Text("Cerrado: \(cs.strokes) golpes (\(cs.stableford_points ?? 0) pts)")
-                        .font(.caption2.weight(.black))
-                        .foregroundStyle(.green)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color.wtGreen)
                 }
             }
 
@@ -1110,7 +1113,7 @@ struct FieldTabView: View {
                                 .font(.caption2.weight(.bold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(fw ? Color.green.opacity(0.18) : Color.orange.opacity(0.18))
+                                .background(fw ? Color.wtGreen.opacity(0.18) : Color.wtNeutral.opacity(0.18))
                                 .clipShape(Capsule())
                         }
                         if let pen = shot.penalty_strokes, pen > 0 {
@@ -1118,21 +1121,21 @@ struct FieldTabView: View {
                                 .font(.caption2.weight(.bold))
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
-                                .background(Color.red.opacity(0.18))
-                                .foregroundStyle(.red)
+                                .background(Color.wtRed.opacity(0.18))
+                                .foregroundStyle(Color.wtRed)
                                 .clipShape(Capsule())
                         }
                         Spacer()
                         if let d = shot.distance_m, d > 0 {
                             VStack(alignment: .trailing, spacing: 1) {
                                 Text("\(Int(d.rounded())) m")
-                                    .font(.subheadline.weight(.black))
-                                    .foregroundStyle(.green)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(Color.wtGreen)
                                 if let dh = shot.elevation_delta_m, abs(dh) >= 2,
                                    let pl = shot.plays_like_distance_m {
                                     Text("\(dh > 0 ? "+" : "")\(dh)m · eq. \(pl)m")
                                         .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(dh > 0 ? .orange : .cyan)
+                                        .foregroundStyle(Color.wtNeutral)
                                 }
                             }
                         } else {
@@ -1190,7 +1193,7 @@ struct HoleDetailSheetView: View {
                             Text("Golpes totales")
                             Spacer()
                             Text("\(hs.strokes)")
-                                .font(.headline.weight(.black))
+                                .font(.headline.weight(.semibold))
                         }
                         HStack {
                             Text("Putts")
@@ -1211,15 +1214,15 @@ struct HoleDetailSheetView: View {
                             let penVal = hs.penalty_strokes ?? shots.reduce(0) { $0 + ($1.penalty_strokes ?? 0) }
                             Text(penVal > 0 ? "+\(penVal)" : "0")
                                 .bold()
-                                .foregroundStyle(penVal > 0 ? .red : .primary)
+                                .foregroundStyle(penVal > 0 ? Color.wtRed : .primary)
                         }
                         if (holeMeta?.par ?? 4) >= 4, let fw = hs.fairway_hit {
                             HStack {
                                 Text(hs.tee_club != nil ? "Salida en calle (\(hs.tee_club!))" : "Salida en calle")
                                 Spacer()
-                                Text(fw ? "🟢 En calle" : "🟠 Fuera de calle")
+                                Text(fw ? "🟢 En calle" : "Fuera de calle")
                                     .font(.subheadline.weight(.bold))
-                                    .foregroundStyle(fw ? .green : .orange)
+                                    .foregroundStyle(fw ? Color.wtGreen : Color.wtNeutral)
                             }
                         }
                         if let gir = hs.gir {
@@ -1235,8 +1238,8 @@ struct HoleDetailSheetView: View {
                                 Text("Puntos Stableford")
                                 Spacer()
                                 Text("\(stb) pts")
-                                    .font(.headline.weight(.black))
-                                    .foregroundStyle(.green)
+                                    .font(.headline.weight(.semibold))
+                                    .foregroundStyle(Color.wtGreen)
                             }
                         }
                     } else {
@@ -1271,7 +1274,7 @@ struct HoleDetailSheetView: View {
                                         .font(.caption2.weight(.bold))
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)
-                                        .background(fw ? Color.green.opacity(0.18) : Color.orange.opacity(0.18))
+                                        .background(fw ? Color.wtGreen.opacity(0.18) : Color.wtNeutral.opacity(0.18))
                                         .clipShape(Capsule())
                                 }
 
@@ -1280,8 +1283,8 @@ struct HoleDetailSheetView: View {
                                         .font(.caption2.weight(.bold))
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)
-                                        .background(Color.red.opacity(0.18))
-                                        .foregroundStyle(.red)
+                                        .background(Color.wtRed.opacity(0.18))
+                                        .foregroundStyle(Color.wtRed)
                                         .clipShape(Capsule())
                                 }
 
@@ -1289,8 +1292,8 @@ struct HoleDetailSheetView: View {
 
                                 if let d = shot.distance_m, d > 0 {
                                     Text("\(Int(d.rounded())) m")
-                                        .font(.subheadline.weight(.black))
-                                        .foregroundStyle(.green)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(Color.wtGreen)
                                 } else {
                                     Text(shot.quality == "miss" ? "Malo" : "—")
                                         .font(.caption)
@@ -1482,15 +1485,15 @@ struct CloseHoleSheetView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("HOYO \(holeNumber) · PAR \(par)")
-                                    .font(.caption.weight(.heavy))
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(.white.opacity(0.75))
                                 Text("HCP \(strokeIndex) · \(strokesReceived >= 0 ? "+\(strokesReceived)" : "\(strokesReceived)") golpes extra")
                                     .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(Color.wtNeutral)
                             }
                             Spacer()
                             Text(scoreRelativeLabel)
-                                .font(.caption.weight(.black))
+                                .font(.caption.weight(.semibold))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
                                 .background(Color.white.opacity(0.14))
@@ -1501,10 +1504,10 @@ struct CloseHoleSheetView: View {
                             // Caja 1: Golpes Totales del Hoyo
                             VStack(spacing: 3) {
                                 Text("GOLPES TOTALES")
-                                    .font(.system(size: 10, weight: .heavy))
+                                    .font(.system(size: 10, weight: .semibold))
                                     .foregroundStyle(.white.opacity(0.72))
                                 Text("\(totalStrokes)")
-                                    .font(.system(size: 32, weight: .black, design: .rounded).monospacedDigit())
+                                    .font(.system(size: 32, weight: .semibold, design: .rounded).monospacedDigit())
                                     .foregroundStyle(.white)
                                 Text("\(recordedClubShots) palos + \(approaches) app + \(putts) putt\(penalties > 0 ? " + \(penalties) pen" : "")")
                                     .font(.system(size: 10, weight: .semibold))
@@ -1521,42 +1524,42 @@ struct CloseHoleSheetView: View {
                             // Caja 2: Puntos con HCP (Stableford Neto)
                             VStack(spacing: 3) {
                                 Text("PUNTOS HCP")
-                                    .font(.system(size: 10, weight: .heavy))
-                                    .foregroundStyle(.green.opacity(0.9))
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(Color.wtGreen.opacity(0.9))
                                 Text("\(hcpStablefordPoints)")
-                                    .font(.system(size: 32, weight: .black, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(.green)
+                                    .font(.system(size: 32, weight: .semibold, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(Color.wtGreen)
                                 Text("Neto \(totalStrokes - strokesReceived)")
                                     .font(.system(size: 10, weight: .semibold))
                                     .foregroundStyle(.white.opacity(0.75))
                             }
                             .frame(width: 92)
                             .padding(.vertical, 10)
-                            .background(Color.green.opacity(0.18))
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.green.opacity(0.45), lineWidth: 1))
+                            .background(Color.wtGreen.opacity(0.18))
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.wtGreen.opacity(0.45), lineWidth: 1))
                             .clipShape(RoundedRectangle(cornerRadius: 14))
 
                             // Caja 3: Puntos Scratch (Stableford Bruto)
                             VStack(spacing: 3) {
                                 Text("SCRATCH")
-                                    .font(.system(size: 10, weight: .heavy))
-                                    .foregroundStyle(.orange.opacity(0.95))
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(Color.wtNeutral.opacity(0.95))
                                 Text("\(scratchStablefordPoints)")
-                                    .font(.system(size: 32, weight: .black, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(.orange)
+                                    .font(.system(size: 32, weight: .semibold, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(Color.wtNeutral)
                                 Text("Bruto \(totalStrokes)")
                                     .font(.system(size: 10, weight: .semibold))
                                     .foregroundStyle(.white.opacity(0.75))
                             }
                             .frame(width: 92)
                             .padding(.vertical, 10)
-                            .background(Color.orange.opacity(0.16))
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.orange.opacity(0.45), lineWidth: 1))
+                            .background(Color.wtNeutral.opacity(0.16))
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.wtNeutral.opacity(0.45), lineWidth: 1))
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                         }
                     }
                     .padding(14)
-                    .background(Color(red: 0.06, green: 0.09, blue: 0.16))
+                    .background(Color.wtCard)
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
 
@@ -1564,18 +1567,18 @@ struct CloseHoleSheetView: View {
                     VStack(spacing: 10) {
                         HStack {
                             Text("DESGLOSE DE GOLPES DEL HOYO")
-                                .font(.caption2.weight(.heavy))
+                                .font(.caption2.weight(.semibold))
                                 .foregroundStyle(.secondary)
                             Spacer()
                             Text("Suma = \(totalStrokes)")
-                                .font(.caption.weight(.black))
+                                .font(.caption.weight(.semibold))
                                 .foregroundStyle(.primary)
                         }
 
                         // Fila A: Golpes de Hierros / Driver / Sands
                         strokeCounterRow(
                             icon: "figure.golf",
-                            iconColor: Color(red: 0.08, green: 0.50, blue: 0.24),
+                            iconColor: Color.wtAction,
                             title: "Golpes de hierros / Driver",
                             subtitle: clubShotsSummaryText,
                             value: $recordedClubShots,
@@ -1588,7 +1591,7 @@ struct CloseHoleSheetView: View {
                         // Fila B: Golpes de Approaches (empieza en 0 si no se cerraron antes)
                         strokeCounterRow(
                             icon: "scope",
-                            iconColor: .blue,
+                            iconColor: Color.wtNeutral,
                             title: "Golpes de approaches",
                             subtitle: "Aproximaciones cortas alrededor de green",
                             value: $approaches,
@@ -1601,7 +1604,7 @@ struct CloseHoleSheetView: View {
                         // Fila C: Golpes de Putts
                         strokeCounterRow(
                             icon: "flag.fill",
-                            iconColor: .purple,
+                            iconColor: Color.wtNeutral,
                             title: "Golpes de putts",
                             subtitle: "Golpes realizados en el green",
                             value: $putts,
@@ -1614,7 +1617,7 @@ struct CloseHoleSheetView: View {
                         // Fila D: Penalizaciones
                         strokeCounterRow(
                             icon: "exclamationmark.triangle.fill",
-                            iconColor: .red,
+                            iconColor: Color.wtRed,
                             title: "Penalizaciones",
                             subtitle: "Agua, fuera de límites o dropaje (+1 / +2)",
                             value: $penalties,
@@ -1645,10 +1648,10 @@ struct CloseHoleSheetView: View {
                                             fairwayHit = true
                                         } label: {
                                             Text("Calle")
-                                                .font(.caption.weight(.black))
+                                                .font(.caption.weight(.semibold))
                                                 .padding(.horizontal, 12)
                                                 .padding(.vertical, 7)
-                                                .background(fairwayHit ? Color.green : Color.wtCardElevated)
+                                                .background(fairwayHit ? Color.wtAction : Color.wtCardElevated)
                                                 .foregroundStyle(fairwayHit ? .white : .primary)
                                                 .clipShape(Capsule())
                                         }
@@ -1657,10 +1660,10 @@ struct CloseHoleSheetView: View {
                                             fairwayHit = false
                                         } label: {
                                             Text("Fuera")
-                                                .font(.caption.weight(.black))
+                                                .font(.caption.weight(.semibold))
                                                 .padding(.horizontal, 12)
                                                 .padding(.vertical, 7)
-                                                .background(!fairwayHit ? Color.orange : Color.wtCardElevated)
+                                                .background(!fairwayHit ? Color.wtNeutral.opacity(0.30) : Color.wtCardElevated)
                                                 .foregroundStyle(!fairwayHit ? .white : .primary)
                                                 .clipShape(Capsule())
                                         }
@@ -1674,7 +1677,7 @@ struct CloseHoleSheetView: View {
                                                 teeClub = club.rawValue
                                             } label: {
                                                 Text(club.rawValue)
-                                                    .font(.caption2.weight(.black))
+                                                    .font(.caption2.weight(.semibold))
                                                     .padding(.horizontal, 10)
                                                     .padding(.vertical, 5)
                                                     .background(teeClub == club.rawValue ? Color.primary : Color.wtCardElevated)
@@ -1699,7 +1702,7 @@ struct CloseHoleSheetView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
-                        .tint(Color(red: 0.08, green: 0.50, blue: 0.24))
+                        .tint(Color.wtAction)
                     }
                     .padding(14)
                     .background(Color.wtCard)
@@ -1713,11 +1716,11 @@ struct CloseHoleSheetView: View {
                         HStack {
                             Image(systemName: "checkmark.seal.fill")
                             Text("Guardar Hoyo \(holeNumber) (\(totalStrokes) golpes · \(hcpStablefordPoints) pts)")
-                                .font(.headline.weight(.black))
+                                .font(.headline.weight(.semibold))
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
-                        .background(Color(red: 0.08, green: 0.50, blue: 0.24))
+                        .background(Color.wtAction)
                         .foregroundStyle(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                     }
@@ -1777,7 +1780,7 @@ struct CloseHoleSheetView: View {
                     }
                 } label: {
                     Image(systemName: "minus")
-                        .font(.caption.weight(.black))
+                        .font(.caption.weight(.semibold))
                         .frame(width: 32, height: 32)
                         .background(Color.wtCardElevated)
                         .foregroundStyle(value.wrappedValue > minVal ? .primary : .tertiary)
@@ -1787,7 +1790,7 @@ struct CloseHoleSheetView: View {
                 .disabled(value.wrappedValue <= minVal)
 
                 Text("\(value.wrappedValue)")
-                    .font(.headline.weight(.black).monospacedDigit())
+                    .font(.headline.weight(.semibold).monospacedDigit())
                     .frame(minWidth: 22)
 
                 Button {
@@ -1796,7 +1799,7 @@ struct CloseHoleSheetView: View {
                     }
                 } label: {
                     Image(systemName: "plus")
-                        .font(.caption.weight(.black))
+                        .font(.caption.weight(.semibold))
                         .frame(width: 32, height: 32)
                         .background(iconColor.opacity(0.16))
                         .foregroundStyle(iconColor)
@@ -1814,9 +1817,17 @@ struct CloseHoleSheetView: View {
 
 struct StatsTabView: View {
     @EnvironmentObject var caddy: GolfCaddyManager
-    @State private var selectedCourseFilter: Int? = nil
+    private var selectedCourseFilter: Int? { caddy.selectedStatsCourseId }
+    private var roundScope: Bool { caddy.selectedStatsRoundId != nil }
+    private func selectStats(roundId: Int? = nil, courseId: Int? = nil) {
+        caddy.selectedStatsRoundId = roundId
+        caddy.selectedStatsCourseId = courseId
+        caddy.statsLoading = true
+        Task { await caddy.refreshStats() }
+    }
 
     private var activeScopeTitle: String {
+        if roundScope { return caddy.activeRound?.round.course_name ?? "Ronda seleccionada" }
         if let cid = selectedCourseFilter,
            let found = caddy.stats?.by_course?.first(where: { $0.course_id == cid }) {
             return found.course_name
@@ -1844,75 +1855,98 @@ struct StatsTabView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 AppTopBrandHeader(screenTitle: "Estadísticas")
-
                 ScrollView {
-                    VStack(spacing: 14) {
-                    if let s = caddy.stats {
-                        if let courseList = s.by_course, !courseList.isEmpty {
+                    VStack(alignment: .leading, spacing: 14) {
+                        scopeSelector
+                        if !roundScope, let courseList = caddy.stats?.by_course, !courseList.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
-                                    courseFilterChip(title: "Todos (\(courseList.reduce(0) { $0 + $1.rounds_count }))", courseId: nil)
+                                    courseFilterChip(title: "Todos los campos", courseId: nil)
                                     ForEach(courseList) { c in
                                         if let cid = c.course_id {
-                                            courseFilterChip(
-                                                title: "\(c.course_name.replacingOccurrences(of: " (Amarillas)", with: "")) (\(c.rounds_count))",
-                                                courseId: cid
-                                            )
+                                            courseFilterChip(title: c.course_name.replacingOccurrences(of: " (Amarillas)", with: ""), courseId: cid)
                                         }
                                     }
                                 }
-                                .padding(.horizontal, 2)
                             }
                         }
-
-                        heroScoreboardCard(s)
-                        teeAccuracyCard(s)
-                        shortGameAndParCard(s)
-
-                        if let scratch = s.scratch_distribution, let net = s.net_distribution {
-                            scoreDistributionCard(scratch: scratch, net: net)
+                        if caddy.statsLoading {
+                            ProgressView("Cargando estadísticas…").frame(maxWidth: .infinity).padding(24)
+                        } else if caddy.statsError {
+                            VStack(spacing: 10) {
+                                Text("No se pudieron cargar las estadísticas.").font(.subheadline)
+                                Button("Reintentar") { Task { await caddy.refreshStats() } }
+                            }
+                            .frame(maxWidth: .infinity).padding(24)
+                        } else if let s = caddy.stats {
+                            heroScoreboardCard(s)
+                            teeAccuracyCard(s)
+                            shortGameAndParCard(s)
+                            if let scratch = s.scratch_distribution, let net = s.net_distribution {
+                                scoreDistributionCard(scratch: scratch, net: net)
+                            }
+                            clubsDistancesCard(s.clubs ?? [])
+                            if !roundScope, selectedCourseFilter == nil, let coursesStats = s.by_course, !coursesStats.isEmpty {
+                                coursesComparisonCard(coursesStats)
+                            }
+                        } else {
+                            ProgressView("Cargando estadísticas…").frame(maxWidth: .infinity).padding(24)
                         }
-
-                        if selectedCourseFilter == nil, let coursesStats = s.by_course, !coursesStats.isEmpty {
-                            coursesComparisonCard(coursesStats)
-                        }
-
-                        clubsDistancesCard(s.clubs ?? [])
-                    } else {
-                        ProgressView("Cargando estadísticas...")
-                            .padding(.top, 40)
-                    }
                     }
                     .padding()
                 }
             }
             .background(Color.wtBackground)
             .toolbar(.hidden, for: .navigationBar)
-            .refreshable {
-                await caddy.refreshStats(courseId: selectedCourseFilter)
-            }
+            .refreshable { await caddy.refreshStats() }
             .task {
-                caddy.selectedStatsCourseId = selectedCourseFilter
-                await caddy.refreshStats(courseId: selectedCourseFilter)
+                if caddy.selectedStatsRoundId != caddy.activeRound?.round.id {
+                    caddy.selectedStatsRoundId = nil
+                }
+                await caddy.refreshStats()
+            }
+            .onChange(of: caddy.activeRound?.round.id) { _, id in
+                if roundScope && caddy.selectedStatsRoundId != id {
+                    selectStats()
+                }
             }
         }
+    }
+
+    private var scopeSelector: some View {
+        HStack(spacing: 6) {
+            Button {
+                if let id = caddy.activeRound?.round.id { selectStats(roundId: id) }
+            } label: {
+                Text("Esta ronda")
+                    .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 11)
+                    .background(roundScope ? Color.wtAction : Color.clear)
+                    .clipShape(RoundedRectangle(cornerRadius: 9))
+            }.disabled(caddy.activeRound == nil)
+            Button { selectStats() } label: {
+                Text("Histórico")
+                    .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 11)
+                    .background(!roundScope ? Color.wtAction : Color.clear)
+                    .clipShape(RoundedRectangle(cornerRadius: 9))
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(4)
+        .background(Color.wtCardElevated)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     @ViewBuilder
     private func courseFilterChip(title: String, courseId: Int?) -> some View {
         let isSelected = selectedCourseFilter == courseId
         Button {
-            selectedCourseFilter = courseId
-            caddy.selectedStatsCourseId = courseId
-            Task {
-                await caddy.refreshStats(courseId: courseId)
-            }
+            selectStats(courseId: courseId)
         } label: {
             Text(title)
-                .font(.caption.weight(.black))
+                .font(.caption.weight(.semibold))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(isSelected ? Color(red: 0.08, green: 0.50, blue: 0.24) : Color.wtCard)
+                .background(isSelected ? Color.wtAction : Color.wtCard)
                 .foregroundStyle(isSelected ? .white : .primary)
                 .overlay(
                     Capsule()
@@ -1924,115 +1958,50 @@ struct StatsTabView: View {
     }
 
     private func heroScoreboardCard(_ s: StatsOverviewDTO) -> some View {
-        VStack(spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(selectedCourseFilter == nil ? "RENDIMIENTO GLOBAL" : "ESTADÍSTICAS DEL CAMPO")
-                        .font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(.white.opacity(0.72))
-                    Text(activeScopeTitle)
-                        .font(.headline.weight(.black))
-                        .lineLimit(1)
-                }
-                Spacer()
-                Text("\(s.total_rounds ?? 0) rondas · \(s.total_holes ?? 0) hoyos")
-                    .font(.caption2.weight(.black))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.white.opacity(0.14))
-                    .clipShape(Capsule())
+        let hasHoles = (s.total_holes ?? 0) > 0
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(activeScopeTitle).font(.headline.weight(.semibold))
+            Text("\(s.total_rounds ?? 0) rondas · \(s.total_holes ?? 0) hoyos cerrados")
+                .font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .bottom) {
+                metric(title: "Stableford / 18 hoyos", value: formatAvg(s.stableford_avg_18), note: "Puntos normalizados", highlighted: true)
+                metric(title: "Stableford total", value: hasHoles ? (s.stableford_total.map { String($0) } ?? "—") : "—", note: "Puntos acumulados")
             }
-
-            HStack(spacing: 8) {
-                VStack(spacing: 3) {
-                    Text("STABLEFORD / 18H")
-                        .font(.system(size: 9, weight: .heavy))
-                        .foregroundStyle(.green.opacity(0.95))
-                    Text(s.stableford_avg_18 != nil ? String(format: "%.1f", s.stableford_avg_18!) : "—")
-                        .font(.system(size: 26, weight: .black, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.green)
-                    Text("pts medios")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.72))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(Color.green.opacity(0.16))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.green.opacity(0.4), lineWidth: 1))
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-
-                VStack(spacing: 3) {
-                    Text("GIR EN GREEN")
-                        .font(.system(size: 9, weight: .heavy))
-                        .foregroundStyle(.cyan.opacity(0.95))
-                    Text(formatPct(s.gir_pct))
-                        .font(.system(size: 26, weight: .black, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.cyan)
-                    Text("\(s.gir_count ?? 0) / \(s.total_holes ?? 0) hoyos")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.72))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(Color.cyan.opacity(0.14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.cyan.opacity(0.38), lineWidth: 1))
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-
-                VStack(spacing: 3) {
-                    Text("PENALIZ. / RONDA")
-                        .font(.system(size: 9, weight: .heavy))
-                        .foregroundStyle(.orange.opacity(0.95))
-                    Text(formatAvg(s.penalties_per_round))
-                        .font(.system(size: 26, weight: .black, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.orange)
-                    Text("\(s.penalties_total ?? 0) totales")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.72))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(Color.orange.opacity(0.15))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.orange.opacity(0.38), lineWidth: 1))
-                .clipShape(RoundedRectangle(cornerRadius: 14))
+            Divider()
+            HStack {
+                metric(title: "Bruto", value: hasHoles ? (s.score_total.map { String($0) } ?? "—") : "—", note: hasHoles ? formatVsPar(s.scratch_vs_par) + " vs par" : "Sin hoyos")
+                metric(title: "Neto (HCP)", value: hasHoles ? (s.net_score_total.map { String($0) } ?? "—") : "—", note: hasHoles ? formatVsPar(s.net_vs_par) + " vs par" : "Sin hoyos")
             }
-
-            HStack(spacing: 8) {
-                miniDarkBadge(title: "Bruto vs Par", value: formatVsPar(s.scratch_vs_par), color: .white)
-                miniDarkBadge(title: "Neto vs Par", value: formatVsPar(s.net_vs_par), color: .green)
-                miniDarkBadge(title: "Recuperación", value: formatPct(s.up_down_pct), color: .cyan)
-            }
+            Text("Los puntos / 18 se normalizan a partir de los hoyos cerrados; no son una vuelta completa real.")
+                .font(.caption2).foregroundStyle(.secondary)
         }
-        .padding(14)
-        .background(Color(red: 0.06, green: 0.09, blue: 0.16))
-        .foregroundStyle(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .padding(16)
+        .background(Color.wtCard)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.wtBorder, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 
-    private func miniDarkBadge(title: String, value: String, color: Color) -> some View {
-        VStack(spacing: 2) {
-            Text(title)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.7))
-            Text(value)
-                .font(.subheadline.weight(.black).monospacedDigit())
-                .foregroundStyle(color)
+    private func metric(title: String, value: String, note: String, highlighted: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            Text(value).font(.system(size: 26, weight: .semibold).monospacedDigit())
+                .foregroundStyle(highlighted ? Color.wtGreen : Color.primary)
+                .minimumScaleFactor(0.7).lineLimit(1)
+            Text(note).font(.caption2).foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 7)
-        .background(Color.white.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func teeAccuracyCard(_ s: StatsOverviewDTO) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("SALIDAS A CALLE (PAR 4 Y 5)", systemImage: "arrow.up.forward.circle.fill")
-                    .font(.caption.weight(.heavy))
+                Label("Salidas a calle · par 4/5", systemImage: "arrow.up.forward.circle.fill")
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("\(s.fairway_hits ?? 0)/\(s.fairway_attempts ?? 0) calles")
-                    .font(.caption.weight(.black))
-                    .foregroundStyle(.green)
+                Text((s.fairway_attempts ?? 0)>0 ? "\(s.fairway_hits ?? 0)/\(s.fairway_attempts ?? 0) calles" : "Sin datos")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.wtGreen)
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -2041,8 +2010,8 @@ struct StatsTabView: View {
                         .font(.subheadline.weight(.bold))
                     Spacer()
                     Text(formatPct(s.fairway_pct))
-                        .font(.title3.weight(.black).monospacedDigit())
-                        .foregroundStyle(.green)
+                        .font(.title3.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Color.wtGreen)
                 }
 
                 GeometryReader { geo in
@@ -2052,29 +2021,34 @@ struct StatsTabView: View {
                             .fill(Color.wtCardElevated)
                             .frame(height: 10)
                         Capsule()
-                            .fill(Color(red: 0.08, green: 0.50, blue: 0.24))
+                            .fill(Color.wtAction)
                             .frame(width: geo.size.width * pct, height: 10)
                     }
                 }
                 .frame(height: 10)
             }
 
+            HStack(alignment: .top, spacing: 10) {
+                metric(title: "Driver", value: formatPct(s.driver_fairway_pct), note: "\(s.driver_fairway_hits.map { String($0) } ?? "—")/\(s.driver_holes_count ?? 0) salidas")
+                metric(title: "GIR", value: formatPct(s.gir_pct), note: "\(s.gir_count ?? 0)/\(s.total_holes ?? 0) hoyos")
+                metric(title: "Recuperación", value: formatPct(s.up_down_pct), note: "Par o mejor sin GIR")
+            }
             if let clubRows = s.fairway_by_club, !clubRows.isEmpty {
                 Divider()
 
                 Text("Desglose por palo de salida")
-                    .font(.caption2.weight(.heavy))
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
 
                 ForEach(clubRows) { row in
                     VStack(spacing: 4) {
                         HStack {
                             Text(row.club)
-                                .font(.caption.weight(.black))
+                                .font(.caption.weight(.semibold))
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(row.club == "Dr" ? Color.orange.opacity(0.18) : Color.wtCardElevated)
-                                .foregroundStyle(row.club == "Dr" ? .orange : .primary)
+                                .background(Color.wtCardElevated)
+                                .foregroundStyle(Color.primary)
                                 .clipShape(Capsule())
 
                             Text("\(row.hits) de \(row.attempts) salidas")
@@ -2084,8 +2058,8 @@ struct StatsTabView: View {
                             Spacer()
 
                             Text(formatPct(row.fir_pct))
-                                .font(.subheadline.weight(.black).monospacedDigit())
-                                .foregroundStyle((row.fir_pct ?? 0) >= 50 ? .green : .orange)
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(Color.wtGreen)
                         }
 
                         GeometryReader { geo in
@@ -2095,7 +2069,7 @@ struct StatsTabView: View {
                                     .fill(Color.wtCardElevated)
                                     .frame(height: 6)
                                 Capsule()
-                                    .fill((row.fir_pct ?? 0) >= 50 ? Color.green : Color.orange)
+                                    .fill(Color.wtGreen)
                                     .frame(width: geo.size.width * pct, height: 6)
                             }
                         }
@@ -2113,8 +2087,8 @@ struct StatsTabView: View {
     private func shortGameAndParCard(_ s: StatsOverviewDTO) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("PUTTS Y APPROACHES POR HOYO Y PAR", systemImage: "scope")
-                    .font(.caption.weight(.heavy))
+                Label("Juego corto · por hoyo y par", systemImage: "scope")
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
             }
@@ -2123,42 +2097,48 @@ struct StatsTabView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Image(systemName: "flag.fill")
-                            .foregroundStyle(.purple)
+                            .foregroundStyle(Color.wtNeutral)
                         Text("Putts / hoyo")
                             .font(.caption.weight(.bold))
                             .foregroundStyle(.secondary)
                     }
                     Text(formatAvg(s.avg_putts_per_hole))
-                        .font(.title2.weight(.black).monospacedDigit())
+                        .font(.title2.weight(.semibold).monospacedDigit())
                     Text("\(s.putts_total ?? 0) putts en \(s.total_holes ?? 0) hoyos")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
-                .background(Color.purple.opacity(0.09))
+                .background(Color.wtNeutral.opacity(0.09))
                 .clipShape(RoundedRectangle(cornerRadius: 14))
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Image(systemName: "scope")
-                            .foregroundStyle(.blue)
+                            .foregroundStyle(Color.wtNeutral)
                         Text("Approaches / hoyo")
                             .font(.caption.weight(.bold))
                             .foregroundStyle(.secondary)
                     }
                     Text(formatAvg(s.avg_approaches_per_hole))
-                        .font(.title2.weight(.black).monospacedDigit())
+                        .font(.title2.weight(.semibold).monospacedDigit())
                     Text("\(s.approaches_total ?? 0) app en \(s.total_holes ?? 0) hoyos")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
-                .background(Color.blue.opacity(0.09))
+                .background(Color.wtNeutral.opacity(0.09))
                 .clipShape(RoundedRectangle(cornerRadius: 14))
             }
 
+            HStack {
+                Text("Penalizaciones").font(.subheadline.weight(.medium))
+                Spacer()
+                Text("\(s.penalties_total ?? 0) · \(formatAvg(s.penalties_per_round))/ronda")
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+            }
             if let parRows = s.by_par, !parRows.isEmpty {
                 Divider()
 
@@ -2167,7 +2147,7 @@ struct StatsTabView: View {
                         .frame(width: 58, alignment: .leading)
                     Text("HOYOS")
                         .frame(width: 44, alignment: .center)
-                    Text("MEDIA")
+                    Text("VS PAR")
                         .frame(maxWidth: .infinity, alignment: .center)
                     Text("APP/H")
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -2176,13 +2156,13 @@ struct StatsTabView: View {
                     Text("GIR")
                         .frame(width: 46, alignment: .trailing)
                 }
-                .font(.system(size: 10, weight: .heavy))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary)
 
                 ForEach(parRows) { row in
                     HStack(spacing: 6) {
                         Text("Par \(row.par)")
-                            .font(.caption.weight(.black))
+                            .font(.caption.weight(.semibold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(Color.primary)
@@ -2195,23 +2175,28 @@ struct StatsTabView: View {
                             .foregroundStyle(.secondary)
                             .frame(width: 44, alignment: .center)
 
-                        Text(row.avg_score != nil ? String(format: "%.2f", row.avg_score!) : "—")
-                            .font(.caption.weight(.black).monospacedDigit())
-                            .frame(maxWidth: .infinity, alignment: .center)
+                        VStack(spacing: 2) {
+                            Text(row.avg_vs_par.map { String(format: "%+.2f", $0) } ?? "—")
+                                .font(.caption.weight(.semibold).monospacedDigit())
+                            Text(formatAvg(row.avg_score))
+                                .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .accessibilityLabel("Media de golpes \(formatAvg(row.avg_score)); respecto al par \(formatAvg(row.avg_vs_par))")
 
                         Text(formatAvg(row.approaches_avg))
-                            .font(.caption.weight(.black).monospacedDigit())
-                            .foregroundStyle(.blue)
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(Color.wtNeutral)
                             .frame(maxWidth: .infinity, alignment: .center)
 
                         Text(formatAvg(row.putts_avg))
-                            .font(.caption.weight(.black).monospacedDigit())
-                            .foregroundStyle(.purple)
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(Color.wtNeutral)
                             .frame(maxWidth: .infinity, alignment: .center)
 
                         Text(formatPct(row.gir_pct))
                             .font(.caption.weight(.bold).monospacedDigit())
-                            .foregroundStyle(.green)
+                            .foregroundStyle(Color.wtGreen)
                             .frame(width: 46, alignment: .trailing)
                     }
                     .padding(.vertical, 4)
@@ -2225,60 +2210,60 @@ struct StatsTabView: View {
     }
 
     private func scoreDistributionCard(scratch: ScoreDistributionDTO, net: ScoreDistributionDTO) -> some View {
-        let items: [(String, Int, Int, Color)] = [
-            ("Birdie o mejor", (scratch.eagle_or_better ?? 0) + (scratch.birdie ?? 0), (net.eagle_or_better ?? 0) + (net.birdie ?? 0), .green),
-            ("Par", scratch.par ?? 0, net.par ?? 0, .blue),
-            ("Bogey", scratch.bogey ?? 0, net.bogey ?? 0, .orange),
-            ("Doble Bogey+", (scratch.double_bogey ?? 0) + (scratch.triple_plus ?? 0), (net.double_bogey ?? 0) + (net.triple_plus ?? 0), .red)
+        let items: [(String, Int, Int)] = [
+            ("Eagle o mejor", scratch.eagle_or_better ?? 0, net.eagle_or_better ?? 0),
+            ("Birdie", scratch.birdie ?? 0, net.birdie ?? 0),
+            ("Par", scratch.par ?? 0, net.par ?? 0),
+            ("Bogey", scratch.bogey ?? 0, net.bogey ?? 0),
+            ("Doble bogey", scratch.double_bogey ?? 0, net.double_bogey ?? 0),
+            ("Triple o peor", scratch.triple_plus ?? 0, net.triple_plus ?? 0)
         ]
-
+        let total = items.reduce(0) { $0 + $1.1 }
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label("DISTRIBUCIÓN DE RESULTADOS", systemImage: "chart.bar.xaxis")
-                    .font(.caption.weight(.heavy))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text("Bruto · Neto HCP")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.secondary)
-            }
-
-            HStack(spacing: 8) {
-                ForEach(items, id: \.0) { label, br, nt, col in
-                    VStack(spacing: 4) {
-                        Text(label)
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                        HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text("\(br)")
-                                .font(.headline.weight(.black).monospacedDigit())
-                                .foregroundStyle(col)
-                            Text("/ \(nt)")
-                                .font(.caption.weight(.bold).monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 4)
-                    .background(col.opacity(0.10))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            Text("Distribución de resultados").font(.subheadline.weight(.semibold))
+            HStack(spacing: 16) {
+                Label("Bruto", systemImage: "circle.fill").foregroundStyle(Color.wtNeutral)
+                Label("Neto HCP", systemImage: "circle.fill").foregroundStyle(Color.wtGreen)
+            }.font(.caption2)
+            if total == 0 {
+                Text("Cierra hoyos para ver la distribución.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                ForEach(items, id: \.0) { item in
+                    distributionRow(label: item.0, gross: item.1, net: item.2, total: total)
                 }
             }
         }
-        .padding(14)
-        .background(Color.wtCard)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
-        .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
+        .padding(14).background(Color.wtCard).clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func distributionRow(label: String, gross: Int, net: Int, total: Int) -> some View {
+        HStack(spacing: 12) {
+            Text(label).font(.caption.weight(.medium)).frame(width: 92, alignment: .leading)
+            VStack(spacing: 4) {
+                scoreBar(value: gross, total: total, color: Color.wtNeutral)
+                scoreBar(value: net, total: total, color: Color.wtGreen)
+            }
+        }
+        .padding(.vertical, 3)
+    }
+
+    private func scoreBar(value: Int, total: Int, color: Color) -> some View {
+        HStack(spacing: 8) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.wtCardElevated)
+                    Capsule().fill(color).frame(width: geo.size.width * min(1.0, max(0, Double(value) / Double(max(1, total)))))
+                }
+            }.frame(height: 6)
+            Text("\(value)").font(.caption2.monospacedDigit()).frame(width: 27, alignment: .trailing)
+        }
     }
 
     private func coursesComparisonCard(_ coursesStats: [CourseStatSummaryDTO]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("RENDIMIENTO POR CAMPO", systemImage: "map.fill")
-                    .font(.caption.weight(.heavy))
+                Label("Comparativa de campos", systemImage: "map.fill")
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Text("Toca para filtrar")
@@ -2286,6 +2271,8 @@ struct StatsTabView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Text("Media y mejor vuelta: 18 hoyos cerrados. Puntos / 18 normalizados.")
+                .font(.caption2).foregroundStyle(.secondary)
             ForEach(coursesStats) { c in
                 courseComparisonRow(c)
             }
@@ -2297,38 +2284,34 @@ struct StatsTabView: View {
     }
 
     private func courseComparisonRow(_ c: CourseStatSummaryDTO) -> some View {
-        let mediaText = c.avg_strokes_round != nil ? String(format: "%.1f", c.avg_strokes_round!) : "—"
-        let mejorText = c.best_strokes_round != nil ? "\(c.best_strokes_round!)" : "—"
+        let mediaText = c.avg_strokes_complete.map { String(format: "%.1f", $0) } ?? "—"
+        let mejorText = c.best_strokes_complete.map { String($0) } ?? "—"
         let roundsSuffix = c.rounds_count == 1 ? "" : "s"
 
         return Button {
             if let cid = c.course_id {
-                selectedCourseFilter = cid
-                caddy.selectedStatsCourseId = cid
-                Task {
-                    await caddy.refreshStats(courseId: cid)
-                }
+                selectStats(courseId: cid)
             }
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(c.course_name)
-                            .font(.subheadline.weight(.black))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                             .multilineTextAlignment(.leading)
-                        Text("\(c.rounds_count) ronda\(roundsSuffix) · \(c.holes_count) hoyos")
+                        Text("\(c.rounds_count) ronda\(roundsSuffix) · \(c.holes_count) hoyos · \(c.complete_rounds_count.map { String($0) } ?? "—") completas")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if let avgStb = c.avg_stableford_round {
-                        Text(String(format: "%.1f pts", avgStb))
-                            .font(.caption.weight(.black).monospacedDigit())
+                    if let avgStb = c.avg_stableford_18 {
+                        Text(String(format: "%.1f pts/18h", avgStb))
+                            .font(.caption.weight(.semibold).monospacedDigit())
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(Color.green.opacity(0.16))
-                            .foregroundStyle(.green)
+                            .background(Color.wtGreen.opacity(0.16))
+                            .foregroundStyle(Color.wtGreen)
                             .clipShape(Capsule())
                     }
                 }
@@ -2354,7 +2337,7 @@ struct StatsTabView: View {
                 .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.caption.weight(.black).monospacedDigit())
+                .font(.caption.weight(.semibold).monospacedDigit())
                 .foregroundStyle(.primary)
         }
         .frame(maxWidth: .infinity)
@@ -2364,15 +2347,16 @@ struct StatsTabView: View {
     }
 
     private func clubsDistancesCard(_ clubs: [ClubStatDTO]) -> some View {
-        let maxClubAvg = clubs.map(\.avg_distance_m).max() ?? 250.0
+        let ordered = clubs.sorted { $0.avg_distance_m > $1.avg_distance_m }
+        let maxClubAvg = ordered.map(\.avg_distance_m).max() ?? 1.0
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("DISTANCIAS MEDIAS POR PALO", systemImage: "figure.golf")
-                    .font(.caption.weight(.heavy))
+                Label("Distancia por palo", systemImage: "figure.golf")
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("Solo golpes buenos")
+                Text("Solo buenos · horizontal")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -2382,39 +2366,37 @@ struct StatsTabView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(clubs) { c in
+                ForEach(ordered) { c in
                     VStack(spacing: 4) {
                         HStack(spacing: 8) {
                             Text(c.club)
-                                .font(.subheadline.weight(.black))
+                                .font(.subheadline.weight(.semibold))
                                 .frame(width: 44, alignment: .leading)
 
-                            Text("\(c.count) golpes")
+                            Text("\(c.count) golpes" + (c.count < 3 ? " · muestra corta" : ""))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
 
                             Spacer()
 
-                            if let maxD = c.max_distance_m, maxD > 0 {
-                                Text("Máx \(Int(maxD.rounded())) m")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                            }
-
                             Text("\(Int(c.avg_distance_m.rounded())) m")
-                                .font(.subheadline.weight(.black).monospacedDigit())
-                                .foregroundStyle(.green)
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(Color.wtGreen)
                                 .frame(width: 58, alignment: .trailing)
                         }
 
+                        if let minD = c.min_distance_m, let maxD = c.max_distance_m {
+                            Text("Rango \(Int(minD.rounded()))–\(Int(maxD.rounded())) m")
+                                .font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         GeometryReader { geo in
-                            let ratio = maxClubAvg > 0 ? min(1.0, max(0.08, c.avg_distance_m / maxClubAvg)) : 0.1
+                            let ratio = maxClubAvg > 0 ? min(1.0, max(0, c.avg_distance_m / maxClubAvg)) : 0
                             ZStack(alignment: .leading) {
                                 Capsule()
                                     .fill(Color.wtCardElevated)
                                     .frame(height: 6)
                                 Capsule()
-                                    .fill(Color(red: 0.08, green: 0.50, blue: 0.24))
+                                    .fill(Color.wtAction)
                                     .frame(width: geo.size.width * ratio, height: 6)
                             }
                         }
@@ -2633,7 +2615,7 @@ struct RoundsTabView: View {
 
                             if isActive {
                                 Text("EN CURSO")
-                                    .font(.system(size: 9, weight: .black))
+                                    .font(.system(size: 9, weight: .semibold))
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
                                     .background(Color.wtGreenTint)
@@ -2751,7 +2733,7 @@ struct RoundsTabView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "trash")
-                        Text("Bo-\nrrar")
+                        Text("Borrar")
                             .multilineTextAlignment(.leading)
                     }
                     .font(.caption.weight(.bold))
