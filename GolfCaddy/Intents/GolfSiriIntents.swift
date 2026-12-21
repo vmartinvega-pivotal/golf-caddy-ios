@@ -6,6 +6,10 @@ struct StartGolfMeasurementIntent: AppIntent {
     static var title: LocalizedStringResource = "Iniciar medición de golpe en GolfCaddy"
     static var description = IntentDescription("Fija el punto GPS y la altitud de salida de la bola.")
 
+    static var openAppWhenRun: Bool { false }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .alwaysAllowed }
+
+    @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let msg = await GolfCaddyManager.shared.startShotMeasurementAsync()
         return .result(dialog: "\(msg)")
@@ -17,6 +21,10 @@ struct StopGolfMeasurementIntent: AppIntent {
     static var title: LocalizedStringResource = "Parar medición de golpe en GolfCaddy"
     static var description = IntentDescription("Detiene la medición GPS en la bola y calcula los metros, el desnivel y la distancia equivalente en llano.")
 
+    static var openAppWhenRun: Bool { false }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .alwaysAllowed }
+
+    @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let resultMsg = await GolfCaddyManager.shared.stopShotMeasurementAsync()
         return .result(dialog: "\(resultMsg)")
@@ -43,6 +51,10 @@ struct AddGolfShotIntent: AppIntent {
     @Parameter(title: "Penalizaciones", default: 0)
     var penalties: Int
 
+    static var openAppWhenRun: Bool { false }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .alwaysAllowed }
+
+    @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let parsedClub: GolfClub? = clubText.map { GolfClub.fromSpoken($0) }
         let summary = await GolfCaddyManager.shared.recordShot(
@@ -67,6 +79,10 @@ struct AddFairwayOrRoughShotIntent: AppIntent {
     @Parameter(title: "¿Fue a calle?", default: true)
     var inFairway: Bool
 
+    static var openAppWhenRun: Bool { false }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .alwaysAllowed }
+
+    @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let club = GolfClub.fromSpoken(clubText)
         let summary = await GolfCaddyManager.shared.recordShot(
@@ -91,6 +107,10 @@ struct CloseGolfHoleIntent: AppIntent {
     @Parameter(title: "¿Salida en calle? (opcional)")
     var inFairway: Bool?
 
+    static var openAppWhenRun: Bool { false }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .alwaysAllowed }
+
+    @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let msg = await GolfCaddyManager.shared.closeHole(
             strokes: totalStrokes,
@@ -101,7 +121,35 @@ struct CloseGolfHoleIntent: AppIntent {
     }
 }
 
-// 6. Frases rápidas integradas en Siri y la app Atajos
+// 6. Cancelar solo una medición pendiente, sin borrar golpes guardados.
+struct CancelGolfMeasurementIntent: AppIntent {
+    static var title: LocalizedStringResource = "Cancelar medición en GolfCaddy"
+    static var description = IntentDescription("Descarta la medición GPS pendiente sin borrar ningún golpe.")
+    static var openAppWhenRun: Bool { false }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .alwaysAllowed }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let msg = await GolfCaddyManager.shared.cancelMeasurementFromVoice()
+        return .result(dialog: "\(msg)")
+    }
+}
+
+// 7. Consultar el estado sin fijar un nuevo punto ni registrar golpes.
+struct GolfMeasurementStatusIntent: AppIntent {
+    static var title: LocalizedStringResource = "Estado de medición en GolfCaddy"
+    static var description = IntentDescription("Consulta si la salida está confirmada o la distancia está lista.")
+    static var openAppWhenRun: Bool { false }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .alwaysAllowed }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let msg = await GolfCaddyManager.shared.measurementStatusFromVoice()
+        return .result(dialog: "\(msg)")
+    }
+}
+
+// 8. Frases rápidas integradas en Siri y la app Atajos
 struct GolfCaddyShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -109,7 +157,14 @@ struct GolfCaddyShortcuts: AppShortcutsProvider {
             phrases: [
                 "Inicia medición en \(.applicationName)",
                 "Marca salida en \(.applicationName)",
-                "Empieza medición de golpe en \(.applicationName)"
+                "Empieza medición de golpe en \(.applicationName)",
+                "Empieza a medir con \(.applicationName)",
+                "Empieza una medición con \(.applicationName)",
+                "Inicia medición con \(.applicationName)",
+                "Inicia golpe en \(.applicationName)",
+                "Mide mi golpe con \(.applicationName)",
+                "Marca la salida con \(.applicationName)",
+                "\(.applicationName), empieza a medir"
             ],
             shortTitle: "Iniciar Medición GPS",
             systemImageName: "location.fill"
@@ -118,8 +173,15 @@ struct GolfCaddyShortcuts: AppShortcutsProvider {
             intent: StopGolfMeasurementIntent(),
             phrases: [
                 "Para medición en \(.applicationName)",
+                "Para medición con \(.applicationName)",
                 "Detén medición en \(.applicationName)",
-                "Marca bola en \(.applicationName)"
+                "Marca bola en \(.applicationName)",
+                "Deja de medir con \(.applicationName)",
+                "Termina golpe en \(.applicationName)",
+                "Finaliza la medición en \(.applicationName)",
+                "Marca la llegada con \(.applicationName)",
+                "Marca llegada con \(.applicationName)",
+                "\(.applicationName), para de medir"
             ],
             shortTitle: "Parar Medición GPS",
             systemImageName: "stop.circle.fill"
@@ -129,7 +191,9 @@ struct GolfCaddyShortcuts: AppShortcutsProvider {
             phrases: [
                 "Añade golpe en \(.applicationName)",
                 "Registra golpe en \(.applicationName)",
-                "Apunta golpe en \(.applicationName)"
+                "Apunta golpe en \(.applicationName)",
+                "Guarda el golpe con \(.applicationName)",
+                "Anota un golpe en \(.applicationName)"
             ],
             shortTitle: "Añadir Golpe",
             systemImageName: "figure.golf"
@@ -139,10 +203,32 @@ struct GolfCaddyShortcuts: AppShortcutsProvider {
             phrases: [
                 "Cierra hoyo en \(.applicationName)",
                 "Termina hoyo en \(.applicationName)",
-                "Siguiente hoyo en \(.applicationName)"
+                "Siguiente hoyo en \(.applicationName)",
+                "Cierra el hoyo con \(.applicationName)",
+                "Pasa al siguiente hoyo en \(.applicationName)"
             ],
             shortTitle: "Cerrar Hoyo",
             systemImageName: "flag.fill"
+        )
+        AppShortcut(
+            intent: CancelGolfMeasurementIntent(),
+            phrases: [
+                "Cancela medición en \(.applicationName)",
+                "Anula la medición con \(.applicationName)",
+                "Cancela el GPS de \(.applicationName)"
+            ],
+            shortTitle: "Cancelar Medición GPS",
+            systemImageName: "xmark.circle"
+        )
+        AppShortcut(
+            intent: GolfMeasurementStatusIntent(),
+            phrases: [
+                "Estado de medición en \(.applicationName)",
+                "Cómo va la medición en \(.applicationName)",
+                "Está midiendo \(.applicationName)"
+            ],
+            shortTitle: "Estado de Medición GPS",
+            systemImageName: "location.circle"
         )
     }
 }

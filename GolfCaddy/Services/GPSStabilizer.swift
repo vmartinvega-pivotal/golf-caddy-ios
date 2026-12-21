@@ -1,6 +1,6 @@
 import Foundation
 
-// Same endpoint policy as gps-v31.js (seconds and metres).
+// Same endpoint policy as gps-v34.js (seconds and metres).
 struct GPSFix {
     let lat: Double
     let lon: Double
@@ -13,7 +13,22 @@ struct GPSFix {
 
 struct GPSStabilizer {
     let startedAt: Double
+    let timeout: Double
+    let targetWait: Double
     private(set) var samples: [GPSFix] = []
+    private var lastSeen: Double?
+    private(set) var diagnostic = "Buscando señal GPS. Quédate quieto."
+
+    init(startedAt: Double, arrival: Bool = false) {
+        self.startedAt = startedAt
+        self.timeout = arrival ? 20 : 30
+        self.targetWait = arrival ? 5 : 8
+    }
+
+    mutating func interrupt() {
+        samples.removeAll()
+        diagnostic = "Sin señal GPS reciente. Busca cielo abierto y espera."
+    }
 
     static func distance(_ a: GPSFix, _ b: GPSFix) -> Double {
         let rad = Double.pi / 180
@@ -23,30 +38,65 @@ struct GPSStabilizer {
     }
 
     mutating func add(_ s: GPSFix, now: Double) -> GPSFix? {
+        guard now < startedAt + timeout else { return nil }
         guard s.lat.isFinite, s.lon.isFinite, s.acc.isFinite, s.t.isFinite,
-              abs(s.lat)<=90, abs(s.lon)<=180, s.t>=startedAt,
-              now-s.t<=3, s.t<=now+0.5, s.acc>0,
-              s.t<=startedAt+15, now<=startedAt+15 else { return nil }
-        samples.removeAll { s.t-$0.t>6 }
-        if let last = samples.last, s.t<=last.t { return nil }
-        if s.acc>10 || (s.speed ?? -1)>0.8 {
-            samples.removeAll()
+              abs(s.lat)<=90, abs(s.lon)<=180, s.acc>0 else {
+            diagnostic = "Lectura GPS no válida. Esperando señal."
             return nil
         }
-        if samples.contains(where: { Self.distance($0,s)>5 }) ||
-            (samples.last.map { s.t-$0.t>2.5 } ?? false) { samples.removeAll() }
+        guard s.t>=startedAt, now-s.t<=3, s.t<=now+0.5 else {
+            diagnostic = "Esperando una lectura GPS reciente."
+            return nil
+        }
+        if let lastSeen, s.t<=lastSeen {
+            diagnostic = "Esperando otra lectura GPS (muestra repetida)."
+            return nil
+        }
+        lastSeen = s.t
+        if s.acc>10 {
+            samples.removeAll()
+            diagnostic = "Precisión insuficiente (±\(String(format: "%.0f", ceil(s.acc))) m; máximo 10 m). Busca cielo abierto."
+            return nil
+        }
+        if let speed=s.speed, speed.isFinite, speed>0.8 {
+            samples.removeAll()
+            diagnostic = "Movimiento detectado. Quédate quieto."
+            return nil
+        }
+        let gap = samples.last.map { s.t-$0.t>2.5 } ?? false
+        samples.removeAll { s.t-$0.t>6 }
+        let jump = samples.contains { Self.distance($0,s)>5 }
+        if gap || jump { samples.removeAll() }
         samples.append(s)
-        guard samples.count>=3, let first=samples.first, s.t-first.t>=3 else { return nil }
+        func stable(_ points: [GPSFix]) -> Bool {
+            guard points.count>=3, let first=points.first, let last=points.last else { return false }
+            return last.t-first.t>=3
+        }
+        let precise = Array(samples.dropFirst((samples.lastIndex(where: { $0.acc>5 }) ?? -1)+1))
+        let selected: [GPSFix]
+        if stable(precise) { selected=precise }
+        else if now-startedAt>=targetWait && stable(samples) { selected=samples }
+        else {
+            let span = s.t-(samples.first?.t ?? s.t)
+            if gap { diagnostic = "Señal intermitente: reiniciando ventana GPS." }
+            else if jump { diagnostic = "Posición inestable: reiniciando ventana GPS." }
+            else if stable(samples) {
+                diagnostic = "Estable (±\(Int(ceil(samples.map(\.acc).max() ?? 10))) m). Buscando precisión de 5 m."
+            } else {
+                diagnostic = "Quédate quieto · \(samples.count) muestras · \(String(format: "%.1f", span))/3 s · GPS ±\(Int(ceil(s.acc))) m."
+            }
+            return nil
+        }
 
         var w=0.0, lat=0.0, lon=0.0
-        for p in samples {
+        for p in selected {
             let weight=1/pow(max(2,p.acc),2)
             w+=weight; lat+=p.lat*weight; lon+=p.lon*weight
         }
-        let vertical = Self.stableAltitude(samples)
-        let point=GPSFix(lat:lat/w, lon:lon/w, acc:samples.map(\.acc).max() ?? 10, t:s.t,
+        let vertical = Self.stableAltitude(selected)
+        let point=GPSFix(lat:lat/w, lon:lon/w, acc:selected.map(\.acc).max() ?? 10, t:s.t,
                          speed:nil, altitude:vertical?.altitude, verticalAccuracy:vertical?.accuracy)
-        let spread=samples.map { Self.distance($0,point) }.max() ?? 0
+        let spread=selected.map { Self.distance($0,point) }.max() ?? 0
         return GPSFix(lat:point.lat, lon:point.lon, acc:max(point.acc,spread), t:point.t,
                       speed:nil, altitude:point.altitude, verticalAccuracy:point.verticalAccuracy)
     }

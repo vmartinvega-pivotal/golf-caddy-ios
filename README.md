@@ -1,6 +1,6 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v33`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v34`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
@@ -26,8 +26,8 @@ Cliente nativo de iOS en **SwiftUI** (`v33`) conectado al backend `golf-caddy-pw
 ## 1. Sincronizar el ZIP en tu repositorio y compilar el `.ipa` gratis
 
 ```bash
-/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v33.zip /ruta/a/tu/repo-ios \
-  --commit "fix(v33): unify connection header and settings" \
+/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v34.zip /ruta/a/tu/repo-ios \
+  --commit "fix(v34): Siri and GPS stabilization" \
   --push
 ```
 
@@ -107,3 +107,24 @@ Cliente nativo de iOS en **SwiftUI** (`v33`) conectado al backend `golf-caddy-pw
 - iOS: cabecera común GolfCaddy con píldora Online/Offline (punto verde/rojo, como WalkTracker v11), título centrado en las cuatro pestañas, incluido Ajustes.
 - Versiones iOS instalada y PWA desplegada permanecen en la primera sección de Ajustes, consultadas al servidor con las etiquetas vigentes.
 - Estado real del backend mediante /api/health sin caché; comprobación al abrir/volver a primer plano, al seleccionar pestaña en iOS, al recuperar conexión en PWA, cada 30 segundos aproximadamente mientras se usa la app y al tocar el indicador. Cola offline separada, sin modificar los mecanismos de registro.
+
+
+## Novedades v34 — Siri y GPS en parado
+- En ambos clientes: objetivo de precisión horizontal <=5 m, máximo aceptado <=10 m; tres muestras distintas durante al menos tres segundos, sin movimiento ni deriva excesiva. Se busca la mejor ventana y, después de 8 s en salida o 5 s en llegada, se puede confirmar una ventana válida <=10 m. No se baja la exigencia ni se usan muestras anteriores a la orden.
+- Espera máxima de captura: salida 30 s / llegada 20 s. Si la señal no permite estabilizar, se explica el motivo. Una salida fallida no deja una medición abierta; una llegada fallida conserva la salida para reintentar. Prueba al aire libre: estar quieto dentro de casa no asegura cobertura GPS.
+- No cambia la distancia horizontal Haversine ni el criterio de desnivel/Plays Like. El margen sigue siendo una estimación, no una garantía.
+- Tras instalar la nueva IPA, abre GolfCaddy **desbloqueado una vez**. Verifica v34 y la conexión en Ajustes. El llavero migra las credenciales actuales sin borrarlas; pasan a estar disponibles después del primer desbloqueo tras reinicio, solo en ese dispositivo. Si hay error, revisa el Service Token y vuelve a guardarlo.
+- Antes de jugar: Ajustes del iPhone → permite Siri con pantalla bloqueada y localización Siempre + Ubicación exacta para GolfCaddy. En una ronda abierta pulsa **Preparar Siri para la ronda** en Distancia. Mantiene GPS activo entre golpes hasta que desactives la preparación o salgas de la ronda; aumenta consumo de batería. No inicia una medición ni guarda ruta. Repite preparación si reinicias la app. Si quieres medir puntualmente por pantalla sin mantener GPS encendido, no actives preparación.
+- Atajos de Apple debe mostrar los seis accesos directos nativos; en Ajustes de GolfCaddy puedes pulsar Actualizar comandos de Siri, ver permisos y ejemplos. Si también usas la PWA, el acceso web nuevo se llama GolfCaddy Web. Intenta el alias Caddy de golf si Siri confunde los nombres. Si las acciones aparecen en Atajos pero Siri continúa fallando al reconocer la frase, crea un atajo personal que ejecute Iniciar Medición GPS con nombre exclusivo (por ejemplo, Salida de golf) y pide a Siri ese nombre. No borres instalaciones con cola pendiente.
+
+| Acción | Ejemplo después de «Oye Siri» |
+|---|---|
+| Iniciar | Marca salida en GolfCaddy / Empieza una medición con GolfCaddy |
+| Parar | Marca llegada con GolfCaddy / Para medición en GolfCaddy |
+| Cancelar medición sin guardar | Cancela medición en GolfCaddy |
+| Consultar | Estado de medición en GolfCaddy |
+| Registrar | Añade golpe en GolfCaddy |
+| Cerrar hoyo | Cierra hoyo en GolfCaddy |
+
+Espera el sonido y «Salida fijada» antes de caminar. Marca llegada quieto junto a la bola y espera resultado. Parar no registra el golpe; di Añade golpe o usa el botón para guardarlo. También se conserva la opción de añadir golpe con parada GPS automática. Registro pendiente de una distancia concluida sigue en memoria; no fuerces el cierre de la app antes de registrar. iOS/SideStore pueden limitar ejecución en bloqueo o cancelar órdenes largas: comprueba en un iPhone real. La política de Siri y la metadata se validan en el workflow; no se garantiza que Siri interprete cualquier frase equivalente.
+- Pruebas: python3 tests/siri_contract_test.py, python3 tests/release_test.py y suite GPS Swift en macOS CI. CI exige Metadata.appintents y build exactamente igual a la versión configurada. Si el IPA v34 no sale en Actions, revisa el log antes de instalar. Prueba de Siri/Keychain reales aún pendiente.

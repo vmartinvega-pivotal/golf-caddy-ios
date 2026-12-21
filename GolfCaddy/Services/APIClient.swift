@@ -50,23 +50,26 @@ final class APIClient {
         KeychainStore.load(key: "cf_authorization_cookie") ?? ""
     }
 
-    func saveCredentials(baseURL: String, clientId: String, clientSecret: String) {
+    @discardableResult
+    func saveCredentials(baseURL: String, clientId: String, clientSecret: String) -> Bool {
         let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         if !trimmed.isEmpty {
             UserDefaults.standard.set(trimmed, forKey: "golf_server_base_url")
         }
         let cid = clientId.trimmingCharacters(in: .whitespacesAndNewlines)
         let csec = clientSecret.trimmingCharacters(in: .whitespacesAndNewlines)
-        if cid.isEmpty { KeychainStore.delete(key: "cf_access_client_id") } else { KeychainStore.save(cid, key: "cf_access_client_id") }
-        if csec.isEmpty { KeychainStore.delete(key: "cf_access_client_secret") } else { KeychainStore.save(csec, key: "cf_access_client_secret") }
+        let idOK = cid.isEmpty ? KeychainStore.delete(key: "cf_access_client_id") : KeychainStore.save(cid, key: "cf_access_client_id")
+        let secretOK = csec.isEmpty ? KeychainStore.delete(key: "cf_access_client_secret") : KeychainStore.save(csec, key: "cf_access_client_secret")
+        return idOK && secretOK
     }
 
-    func saveCloudflareCookie(_ cookieValue: String) {
+    @discardableResult
+    func saveCloudflareCookie(_ cookieValue: String) -> Bool {
         let clean = cookieValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if clean.isEmpty {
-            KeychainStore.delete(key: "cf_authorization_cookie")
+            return KeychainStore.delete(key: "cf_authorization_cookie")
         } else {
-            KeychainStore.save(clean, key: "cf_authorization_cookie")
+            return KeychainStore.save(clean, key: "cf_authorization_cookie")
         }
     }
 

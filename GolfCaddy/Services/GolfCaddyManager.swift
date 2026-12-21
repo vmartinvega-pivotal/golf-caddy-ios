@@ -2,6 +2,7 @@ import Foundation
 import CoreLocation
 import Combine
 import AudioToolbox
+import UIKit
 
 @MainActor
 final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDelegate {
@@ -10,7 +11,14 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     // Datos maestros y estado de ronda
     @Published var courses: [CourseDTO] = []
     @Published var rounds: [RoundSummaryDTO] = []
-    @Published var activeRound: RoundDetailDTO?
+    @Published var activeRound: RoundDetailDTO? {
+        didSet {
+            if let ready = siriReadyRoundId,
+               activeRound?.round.id != ready || activeRound?.round.isActive != true {
+                stopSiriPreparation()
+            }
+        }
+    }
     @Published var isCheckingRounds = true
     @Published var roundsVerified = false
     private var isBootstrapping = false
@@ -57,6 +65,70 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published var authRequiredAlert: Bool = false
     @Published var statusMessage: String = "Listo en el campo"
     @Published var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    @Published private(set) var preciseLocationEnabled = false
+    @Published private(set) var siriReadyRoundId: Int?
+    @Published private(set) var backgroundCredentialsOK: Bool?
+    @Published private(set) var siriPreparationMessage = "Prepara Siri desde una ronda activa antes de bloquear el iPhone."
+    var isSiriReady: Bool { siriReadyRoundId != nil }
+
+    // Preparation is deliberately session-scoped: never auto-restart idle tracking at launch.
+    func refreshForegroundPermissions() {
+        authorizationStatus = locationManager.authorizationStatus
+        preciseLocationEnabled = locationManager.accuracyAuthorization == .fullAccuracy
+        backgroundCredentialsOK = KeychainStore.migrateForBackgroundAccess()
+        // Existing files keep their data and become available while locked after first unlock.
+        for url in [queueFileURL, anchorFileURL] where FileManager.default.fileExists(atPath: url.path) {
+            try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                                                  ofItemAtPath: url.path)
+        }
+    }
+
+    func prepareSiriForRound() {
+        guard UIApplication.shared.applicationState == .active else { return }
+        refreshForegroundPermissions()
+        guard let round = activeRound?.round, round.isActive else {
+            siriPreparationMessage = "Abre una ronda activa para preparar Siri."
+            return
+        }
+        guard authorizationStatus == .authorizedAlways, preciseLocationEnabled else {
+            requestLocationPermissions()
+            siriPreparationMessage = "Activa Ubicación Siempre y Ubicación exacta en Ajustes del iPhone; después vuelve a preparar Siri."
+            return
+        }
+        guard backgroundCredentialsOK == true else {
+            siriPreparationMessage = "No se pudieron preparar las credenciales. Comprueba el token en Ajustes."
+            return
+        }
+        siriReadyRoundId = round.id
+        locationManager.startUpdatingLocation()
+        siriPreparationMessage = "Siri preparado. GPS activo entre golpes mientras dure esta ronda."
+    }
+
+    func stopSiriPreparation() {
+        siriReadyRoundId = nil
+        siriPreparationMessage = "Preparación de Siri desactivada."
+        if !isMeasuringGPS { locationManager.stopUpdatingLocation() }
+    }
+
+    private func permissionProblem() -> String? {
+        let auth = locationManager.authorizationStatus
+        if auth == .notDetermined || auth == .denied || auth == .restricted {
+            return "GPS sin permiso. Abre GolfCaddy y activa la ubicación en Ajustes."
+        }
+        if locationManager.accuracyAuthorization != .fullAccuracy {
+            return "Ubicación aproximada. Activa Ubicación exacta en Ajustes del iPhone."
+        }
+        if UIApplication.shared.applicationState != .active && auth != .authorizedAlways &&
+            !isMeasuringGPS && !isSiriReady {
+            return "Para iniciar con el iPhone bloqueado, concede Ubicación Siempre y prepara Siri en la ronda."
+        }
+        return nil
+    }
+
+    private func roundUnavailableForVoice() -> String {
+        if authRequiredAlert { return "Cloudflare requiere autorización. Abre GolfCaddy y comprueba el token en Ajustes." }
+        return roundsVerified ? "No hay ronda activa disponible." : "No se pudo verificar la ronda. Comprueba la conexión y vuelve a intentarlo."
+    }
 
     private let locationManager = CLLocationManager()
     private var acquisitionID: UUID?
@@ -86,6 +158,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         locationManager.showsBackgroundLocationIndicator = true
 
         self.authorizationStatus = locationManager.authorizationStatus
+        self.preciseLocationEnabled = locationManager.accuracyAuthorization == .fullAccuracy
         loadQueueCount()
         // Do not start location tracking until the persisted round is confirmed active.
     }
@@ -125,7 +198,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         let verified = await refreshRounds()
         if verified {
             if let open = rounds.first(where: { $0.isActive }) {
-                roundsVerified = await loadRound(roundId: open.id, requireActive: true)
+                roundsVerified = await loadRound(roundId: open.id, preserveHole: activeRound?.round.id == open.id, requireActive: true)
             } else {
                 // A verified empty/closed-only list must not resurrect stale GPS state.
                 cancelShotMeasurement()
@@ -138,10 +211,13 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     private func recoverActiveRoundIfNeeded() async -> Bool {
         if let round = activeRound?.round { return round.isActive }
         guard await refreshRounds(), let open = rounds.first(where: { $0.isActive }) else { return false }
-        return await loadRound(roundId: open.id, requireActive: true)
+        let confirmed = await loadRound(roundId: open.id, requireActive: true)
+        if !confirmed { roundsVerified = false }
+        return confirmed
     }
 
     func requestLocationPermissions() {
+        guard UIApplication.shared.applicationState == .active else { return }
         if locationManager.authorizationStatus == .notDetermined || locationManager.authorizationStatus == .authorizedWhenInUse {
             locationManager.requestAlwaysAuthorization()
         }
@@ -162,6 +238,13 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             self.rounds = try await APIClient.shared.fetchRounds()
             self.authRequiredAlert = false
             self.roundsVerified = true
+            if let ready = siriReadyRoundId, !rounds.contains(where: { $0.id == ready && $0.isActive }) {
+                stopSiriPreparation()
+                if activeRound?.round.id == ready && activeRound?.round.isActive == true {
+                    cancelShotMeasurement()
+                    activeRound = nil
+                }
+            }
             return true
         } catch APIError.cloudflareAuthRequired {
             self.authRequiredAlert = true
@@ -366,17 +449,28 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         gpsMessage = "Distancia manual."
     }
 
-    private func captureStablePoint(id: UUID) async -> GPSFix? {
+    private func captureStablePoint(id: UUID, arrival: Bool) async -> GPSFix? {
         let start = Date().timeIntervalSince1970
-        stabilizer = GPSStabilizer(startedAt: start)
+        let filter = GPSStabilizer(startedAt: start, arrival: arrival)
+        // Use a monotonic deadline even if the wall clock changes while Siri awaits GPS.
+        let deadline = ProcessInfo.processInfo.systemUptime + filter.timeout
+        stabilizer = filter
         stabilizedFix = nil
         acquisitionError = false
         currentAccuracyM = nil
         locationManager.startUpdatingLocation()
-        while acquisitionID == id && Date().timeIntervalSince1970 < start + 15 &&
-              !Task.isCancelled && !acquisitionError {
-            if let fix = stabilizedFix { return fix }
-            try? await Task.sleep(nanoseconds: 150_000_000)
+        while acquisitionID == id && !Task.isCancelled && !acquisitionError {
+            let now = Date().timeIntervalSince1970
+            let uptime = ProcessInfo.processInfo.systemUptime
+            guard uptime < deadline else { break }
+            if let fix = stabilizedFix, now-fix.t <= 3, fix.t <= now+0.5 { return fix }
+            if stabilizedFix != nil { stabilizedFix = nil }
+            let phase = arrival ? "llegada" : "salida"
+            let remaining = max(0, Int(ceil(deadline-uptime)))
+            let message = "Estabilizando \(phase): \(stabilizer?.diagnostic ?? filter.diagnostic) · \(remaining) s"
+            if gpsMessage != message { gpsMessage = message }
+            do { try await Task.sleep(nanoseconds: 150_000_000) }
+            catch { break }
         }
         // Never substitute a live preview, pre-command fix or stale sample.
         return nil
@@ -386,13 +480,15 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         guard acquisitionID == nil, !isMeasuringGPS, !isRecordingShot else {
             return "Ya hay una medición en curso. Termínala o cancélala."
         }
-        requestLocationPermissions()
-        guard locationManager.authorizationStatus != .denied,
-              locationManager.authorizationStatus != .restricted else {
-            gpsMessage = "Permiso GPS denegado. Activa ubicación exacta en Ajustes."
-            return gpsMessage
+        if let problem = permissionProblem() {
+            requestLocationPermissions()
+            gpsMessage = problem
+            return problem
         }
-        if activeRound == nil { _ = await recoverActiveRoundIfNeeded() }
+        if activeRound == nil {
+            guard await recoverActiveRoundIfNeeded() else { return roundUnavailableForVoice() }
+        }
+        guard !Task.isCancelled else { return "Medición cancelada." }
         guard acquisitionID == nil, !isMeasuringGPS, !isRecordingShot,
               let round = activeRound?.round, round.isActive else {
             return "No hay ronda activa disponible o ya hay una medición."
@@ -409,15 +505,16 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         liveGPSDistanceM = nil
         liveSamples.removeAll()
         gpsMessage = "Estabilizando salida: quédate quieto hasta la confirmación."
-        let fix = await captureStablePoint(id: id)
+        let fix = await captureStablePoint(id: id, arrival: false)
         guard acquisitionID == id else { return "Medición cancelada." }
+        let reason = acquisitionError ? "Ubicación no disponible." : (stabilizer?.diagnostic ?? "Sin señal GPS.")
         acquisitionID = nil
         stabilizer = nil
         stabilizedFix = nil
         isAcquiringStartAnchor = false
-        guard let fix else {
+        guard let fix, !Task.isCancelled else {
             cancelShotMeasurement()
-            gpsMessage = "Salida no estabilizada. Quédate quieto y vuelve a iniciar GPS."
+            gpsMessage = Task.isCancelled ? "Medición cancelada." : "Salida no confirmada (máx. 30 s). \(reason) Vuelve a marcar salida en parado."
             statusMessage = gpsMessage
             return gpsMessage
         }
@@ -437,7 +534,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func stopShotMeasurementAsync() async -> String {
-        guard await recoverActiveRoundIfNeeded() else { return "No hay ronda activa verificada." }
+        guard await recoverActiveRoundIfNeeded() else { return roundUnavailableForVoice() }
         if !isMeasuringGPS && gpsStartAnchor == nil { restoreAnchorIfNeeded() }
         guard acquisitionID == nil else { return "Espera a que termine la estabilización actual." }
         guard let anchor = gpsStartAnchor, isMeasuringGPS else {
@@ -448,6 +545,8 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
             cancelShotMeasurement()
             return "La salida pertenece a otro hoyo o ronda. Vuelve a medir."
         }
+        if let problem = permissionProblem() { return problem + " Salida conservada." }
+        guard !Task.isCancelled else { return "Llegada cancelada. Salida conservada." }
         let id = UUID()
         acquisitionID = id
         isAcquiringEndAnchor = true
@@ -456,14 +555,15 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         livePlaysLikeDistanceM = nil
         liveSamples.removeAll()
         gpsMessage = "Estabilizando llegada: quédate quieto junto a la bola."
-        let fix = await captureStablePoint(id: id)
+        let fix = await captureStablePoint(id: id, arrival: true)
         guard acquisitionID == id else { return "Medición cancelada." }
+        let reason = acquisitionError ? "Ubicación no disponible." : (stabilizer?.diagnostic ?? "Sin señal GPS.")
         acquisitionID = nil
         stabilizer = nil
         stabilizedFix = nil
         isAcquiringEndAnchor = false
-        guard let fix else {
-            gpsMessage = "Llegada no estabilizada. Salida conservada; vuelve a parar junto a la bola."
+        guard let fix, !Task.isCancelled else {
+            gpsMessage = (Task.isCancelled ? "Llegada cancelada." : "Llegada no confirmada (máx. 20 s). \(reason)") + " Salida conservada; vuelve a marcar llegada junto a la bola."
             statusMessage = gpsMessage
             return gpsMessage
         }
@@ -482,7 +582,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         lastElevationDeltaM = slope?.delta
         lastPlaysLikeDistanceM = slope?.playsLike
         if let slope {
-            gpsMessage = "Horizontal: \(meters) m · desnivel \(slope.delta) m · equivalente estimado \(slope.playsLike) m."
+            gpsMessage = "Horizontal: \(meters) metros. Desnivel \(slope.delta) metros. Equivalente estimado \(slope.playsLike) metros. Margen GPS aproximado \(result.uncertainty) metros."
         } else {
             gpsMessage = "Horizontal: \(meters) m · margen GPS ~\(result.uncertainty) m. Desnivel no verificable; sin corrección."
         }
@@ -508,9 +608,38 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         currentAccuracyM = nil
         clearMeasuredDistance()
         clearAnchor()
-        locationManager.stopUpdatingLocation()
+        if !isSiriReady { locationManager.stopUpdatingLocation() }
         gpsMessage = "Medición GPS cancelada."
         statusMessage = gpsMessage
+    }
+
+    func cancelMeasurementFromVoice() async -> String {
+        guard !isRecordingShot else { return "Espera a que termine el registro del golpe." }
+        if activeRound == nil {
+            guard await recoverActiveRoundIfNeeded() else { return roundUnavailableForVoice() }
+        }
+        guard !isRecordingShot, !Task.isCancelled else { return "No se canceló la medición: operación en curso o interrumpida." }
+        guard isMeasuringGPS || finalGPSFix != nil || measurementUncertaintyM != nil else {
+            return "No hay medición GPS pendiente."
+        }
+        cancelShotMeasurement()
+        return gpsMessage
+    }
+
+    func measurementStatusFromVoice() async -> String {
+        if activeRound == nil {
+            guard await recoverActiveRoundIfNeeded() else { return roundUnavailableForVoice() }
+        }
+        guard activeRound?.round.isActive == true else { return "No hay ronda activa disponible." }
+        if acquisitionID != nil { return gpsMessage }
+        if isMeasuringGPS && gpsStartAnchor != nil {
+            return "Salida confirmada. Marca llegada cuando estés quieto junto a la bola."
+        }
+        if let meters = finalGPSDistanceM {
+            return "Distancia confirmada: \(meters) metros. Pendiente de registrar el golpe."
+        }
+        if measurementUncertaintyM != nil { return gpsMessage }
+        return "No hay medición en curso. " + (isSiriReady ? "Siri preparado." : "Puedes marcar salida.")
     }
 
     // MARK: - Registrar Golpe (Manual o por Siri)
@@ -529,11 +658,11 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         isRecordingShot = true
         defer { isRecordingShot = false }
         if !isMeasuringGPS && gpsStartAnchor == nil { restoreAnchorIfNeeded() }
-        if activeRound == nil { _ = await recoverActiveRoundIfNeeded() }
-        guard let detail = activeRound, detail.round.isActive else {
-            statusMessage = "No hay ninguna ronda activa."
-            return statusMessage
+        if activeRound == nil {
+            guard await recoverActiveRoundIfNeeded() else { return roundUnavailableForVoice() }
         }
+        guard let detail = activeRound, detail.round.isActive else { return roundUnavailableForVoice() }
+        guard !Task.isCancelled else { return "Registro cancelado." }
         let roundId = detail.round.id
         let holeNum = holeNumber ?? currentHoleNumber
         let usedClub = club ?? selectedClub
@@ -553,6 +682,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
                 return message
             }
         }
+        guard !Task.isCancelled else { return "Registro cancelado." }
         guard activeRound?.round.id == roundId, activeRound?.round.isActive == true,
               currentHoleNumber == holeNum || holeNumber != nil else {
             return "El hoyo o la ronda cambió durante la medición; no se guardó el golpe."
@@ -695,10 +825,10 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         penalties: Int? = nil,
         holeNumber: Int? = nil
     ) async -> String {
-        guard let roundDetail = activeRound else {
-            statusMessage = "No hay ninguna ronda activa"
-            return statusMessage
+        if activeRound == nil {
+            guard await recoverActiveRoundIfNeeded() else { return roundUnavailableForVoice() }
         }
+        guard let roundDetail = activeRound else { return "No hay ronda activa disponible." }
         guard roundDetail.round.isActive else {
             statusMessage = "Esta ronda ya está finalizada (modo lectura)"
             return statusMessage
@@ -792,6 +922,13 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         let st = manager.authorizationStatus
         Task { @MainActor in
             self.authorizationStatus = st
+            self.preciseLocationEnabled = manager.accuracyAuthorization == .fullAccuracy
+            if st != .authorizedAlways || !self.preciseLocationEnabled {
+                if self.isSiriReady { self.stopSiriPreparation() }
+            }
+            if st == .denied || st == .restricted || !self.preciseLocationEnabled {
+                self.acquisitionError = true
+            }
         }
     }
 
@@ -799,6 +936,11 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         Task { @MainActor in
             // locationUnknown is normal during acquisition; allow the full window.
             if (error as? CLError)?.code == .denied { self.acquisitionError = true }
+            else if self.acquisitionID != nil {
+                // Reset the stationary window across a temporary interruption; retain deadline.
+                self.stabilizer?.interrupt()
+                self.stabilizedFix = nil
+            }
         }
     }
 
@@ -812,19 +954,18 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         guard isMeasuringGPS else { return }
         let fix = gpsFix(loc)
         let now = Date().timeIntervalSince1970
+        if acquisitionID != nil {
+            guard stabilizedFix == nil else { return }
+            if fix.acc.isFinite, fix.acc > 0, fix.acc < 100_000 {
+                currentAccuracyM = Int(ceil(fix.acc))
+            }
+            stabilizedFix = stabilizer?.add(fix, now: now)
+            return
+        }
         guard fix.acc.isFinite, fix.acc > 0, fix.acc < 100_000,
               fix.lat.isFinite, fix.lon.isFinite, abs(fix.lat)<=90, abs(fix.lon)<=180,
               now-fix.t <= 3, fix.t <= now+0.5 else { return }
         currentAccuracyM = Int(ceil(fix.acc))
-        if acquisitionID != nil {
-            guard stabilizedFix == nil else { return }
-            stabilizedFix = stabilizer?.add(fix, now: now)
-            if let n = stabilizer?.samples.count {
-                let phase = isAcquiringStartAnchor ? "salida" : "llegada"
-                gpsMessage = "Estabilizando \(phase): quieto · \(n) muestras · GPS \(Int(ceil(fix.acc))) m."
-            }
-            return
-        }
 
         // Preview only: never write to manualDistanceM or use it when stopping.
         guard let anchor = gpsStartAnchor, fix.acc <= 10, fix.t >= anchor.timestamp.timeIntervalSince1970 else { return }
@@ -888,7 +1029,7 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     private func saveQueue(_ q: [QueuedRequest]) {
         pendingQueueCount = q.count
         if let data = try? JSONEncoder().encode(q) {
-            try? data.write(to: queueFileURL, options: .atomic)
+            try? data.write(to: queueFileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
     }
 
@@ -899,15 +1040,15 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
     private func persistAnchor(_ anchor: GPSStartAnchor) -> Bool {
         do {
             let data = try JSONEncoder().encode(anchor)
-            try data.write(to: anchorFileURL, options: .atomic)
+            try data.write(to: anchorFileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             return true
         } catch { return false }
     }
 
     private func restoreAnchorIfNeeded() {
         guard let round = activeRound?.round, round.isActive else { return }
-        guard let data = try? Data(contentsOf: anchorFileURL),
-              let anchor = try? JSONDecoder().decode(GPSStartAnchor.self, from: data),
+        guard let data = try? Data(contentsOf: anchorFileURL) else { return }
+        guard let anchor = try? JSONDecoder().decode(GPSStartAnchor.self, from: data),
               let roundId = anchor.roundId, let hole = anchor.holeNumber,
               anchor.accuracyM > 0, anchor.accuracyM <= 10 else {
             clearAnchor()

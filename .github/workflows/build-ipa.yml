@@ -14,7 +14,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Validate release version
-        run: python3 scripts/release_version.py
+        run: |
+          python3 scripts/release_version.py
+          python3 tests/siri_contract_test.py
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -40,6 +42,14 @@ jobs:
             exit 1
           fi
           echo "Verified archive build $actual"
+          app="$RUNNER_TEMP/GolfCaddy.xcarchive/Products/Applications/GolfCaddy.app"
+          metadata="$(find "$app" -type d -iname 'Metadata.appintents' -print -quit)"
+          if [ -z "$metadata" ] || [ -z "$(find "$metadata" -type f -print -quit)" ]; then
+            echo "No App Intents metadata in archive; Siri shortcuts would be unavailable." >&2
+            exit 1
+          fi
+          echo "App Intents metadata present:"
+          ls -la "$metadata"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -r "$RUNNER_TEMP/GolfCaddy.xcarchive/Products/Applications/GolfCaddy.app" "$RUNNER_TEMP/ipa/Payload/"
           cd "$RUNNER_TEMP/ipa"

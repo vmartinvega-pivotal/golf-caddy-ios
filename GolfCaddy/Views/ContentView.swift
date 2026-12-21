@@ -1,4 +1,7 @@
 import SwiftUI
+import AppIntents
+import CoreLocation
+import UIKit
 
 // MARK: - Paleta Golf Caddy · carbón, verde y estados semánticos
 
@@ -163,6 +166,7 @@ struct ContentView: View {
         // SwiftUI cancels this task when the scene becomes inactive.
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
+            caddy.refreshForegroundPermissions()
             while !Task.isCancelled {
                 await caddy.refreshServerStatus()
                 do { try await Task.sleep(nanoseconds: 30_000_000_000) }
@@ -960,6 +964,21 @@ struct FieldTabView: View {
                 .background(Color.wtCardElevated)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }
+
+            Button {
+                if caddy.isSiriReady { caddy.stopSiriPreparation() }
+                else { caddy.prepareSiriForRound() }
+            } label: {
+                Label(caddy.isSiriReady ? "Siri preparado · Desactivar" : "Preparar Siri para la ronda",
+                      systemImage: caddy.isSiriReady ? "mic.circle.fill" : "mic.circle")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(caddy.isSiriReady ? Color.wtGreen : Color.wtNeutral)
+            }
+            .buttonStyle(.plain)
+            Text(caddy.siriPreparationMessage)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             Text(caddy.gpsMessage)
                 .font(.caption.weight(.semibold))
@@ -2780,6 +2799,7 @@ struct SettingsTabView: View {
     @State private var clientId: String = APIClient.shared.cfClientId
     @State private var clientSecret: String = APIClient.shared.cfClientSecret
     @State private var feedback: String?
+    @State private var siriFeedback: String?
 
     var body: some View {
         NavigationStack {
@@ -2813,12 +2833,17 @@ struct SettingsTabView: View {
                             .textInputAutocapitalization(.never)
 
                         Button("Guardar Token y Probar Conexión") {
-                            APIClient.shared.saveCredentials(
+                            let saved = APIClient.shared.saveCredentials(
                                 baseURL: serverURL,
                                 clientId: clientId,
                                 clientSecret: clientSecret
                             )
                             caddy.invalidateServerStatus()
+                            guard saved else {
+                                feedback = "No se pudo guardar el token completo en el llavero. Revisa los datos y vuelve a intentarlo."
+                                return
+                            }
+                            caddy.refreshForegroundPermissions()
                             Task {
                                 await caddy.refreshServerStatus()
                                 if caddy.isServerOnline {
@@ -2839,22 +2864,11 @@ struct SettingsTabView: View {
                     } header: {
                         Text("Cloudflare Service Token")
                     } footer: {
-                        Text("Crea un Service Token en Cloudflare Zero Trust → Access → Service Auth y asígnalo a golf.vicentemartinvega.com para que Siri y el GPS nunca se bloqueen por caducidad de sesión.")
+                        Text("Crea un Service Token en Cloudflare Zero Trust → Access → Service Auth y asígnalo a golf.vicentemartinvega.com para que Siri pueda acceder al servidor sin necesitar iniciar sesión durante la ronda.")
                     }
 
-                    Section("Comandos de voz con Siri") {
-                        Button("Activar permiso GPS «Siempre»") {
-                            caddy.requestLocationPermissions()
-                        }
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("• «Oye Siri, inicia medición en GolfCaddy»")
-                            Text("• «Oye Siri, para medición en GolfCaddy»")
-                            Text("• «Oye Siri, añade golpe en GolfCaddy» (palo, calle/fuera)")
-                            Text("• «Oye Siri, cierra hoyo en GolfCaddy»")
-                        }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    }
+                    siriSettingsSection
+                    siriCommandsSection
                 }
                 .scrollContentBackground(.hidden)
             }
@@ -2862,4 +2876,53 @@ struct SettingsTabView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
     }
+
+    private var siriSettingsSection: some View {
+        Section("Siri y ubicación") {
+            LabeledContent("Ubicación", value: caddy.authorizationStatus == .authorizedAlways ? "Siempre" :
+                           caddy.authorizationStatus == .authorizedWhenInUse ? "Al usar la app" : "Sin permiso"))
+            LabeledContent("Ubicación exacta", value: caddy.preciseLocationEnabled ? "Activada" : "Desactivada")
+            LabeledContent("Llavero en segundo plano", value: caddy.backgroundCredentialsOK == true ? "Preparadas" :
+                           caddy.backgroundCredentialsOK == false ? "Revisar token" : "Sin verificar")
+            Button("Activar permiso GPS «Siempre»") {
+                caddy.requestLocationPermissions()
+            }
+            Button("Abrir ajustes del iPhone") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("Actualizar comandos de Siri") {
+                GolfCaddyShortcuts.updateAppShortcutParameters()
+                siriFeedback = "Actualización solicitada. Comprueba los atajos de GolfCaddy en Atajos de Apple."
+            }
+            if let siriFeedback { Text(siriFeedback).font(.caption).foregroundStyle(.secondary) }
+            Text("Antes de bloquear, abre una ronda y pulsa Preparar Siri. Mantiene el GPS activo entre golpes (consume batería); se desactiva al salir de la ronda o manualmente. Permite Siri con el iPhone bloqueado en los ajustes de iOS.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var siriCommandsSection: some View {
+        Section("Comandos de voz con Siri") {
+            siriCommand("Iniciar medición", "Marca salida en GolfCaddy", "Empieza a medir con GolfCaddy")
+            siriCommand("Finalizar medición", "Marca llegada con GolfCaddy", "Para medición en GolfCaddy")
+            siriCommand("Cancelar medición", "Cancela medición en GolfCaddy")
+            siriCommand("Consultar estado", "Estado de medición en GolfCaddy")
+            siriCommand("Añadir golpe", "Añade golpe en GolfCaddy")
+            siriCommand("Cerrar hoyo", "Cierra hoyo en GolfCaddy")
+            Text("Di «Oye Siri» seguido de una frase. Espera el aviso de salida fijada antes de caminar, y el resultado al llegar a la bola. Atajos permite probar las acciones sin voz.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func siriCommand(_ title: String, _ first: String, _ alternate: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.subheadline.weight(.semibold))
+            Text("«\(first)»").font(.caption).foregroundStyle(.secondary)
+            if let alternate { Text("«\(alternate)»").font(.caption).foregroundStyle(.secondary) }
+        }
+    }
+
 }

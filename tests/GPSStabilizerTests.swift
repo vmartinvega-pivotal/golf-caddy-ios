@@ -48,8 +48,8 @@ struct GPSStabilizerTests {
         }
         do {
             var f=GPSStabilizer(startedAt:0)
-            for t in 0...15 { precondition(f.add(pt(Double(t*3),Double(t)),now:Double(t))==nil) }
-            precondition(f.add(pt(45,16),now:16)==nil)
+            for t in 0..<30 { precondition(f.add(pt(Double(t*3),Double(t)),now:Double(t))==nil) }
+            precondition(f.add(pt(87,30),now:30)==nil)
         }
         func endpoint(_ m: Double, _ t: Double, _ heights: [Double?], _ acc: Double = 4) -> GPSFix {
             var f=GPSStabilizer(startedAt:t)
@@ -76,6 +76,46 @@ struct GPSStabilizerTests {
             precondition(GPSStabilizer.measurement(a,end).meters==150)
         }
         precondition(GPSStabilizer.slope(start,up,meters:150)==nil)
+        do {
+            var f=GPSStabilizer(startedAt:0)
+            precondition(f.add(pt(0,0,9),now:0)==nil)
+            precondition(f.add(pt(0,1),now:1)==nil)
+            precondition(f.add(pt(0,2),now:2)==nil)
+            precondition(f.add(pt(0,4),now:4)?.acc==4)
+        }
+        for arrival in [false,true] {
+            let grace=arrival ? 5 : 8
+            let timeout=arrival ? 20 : 30
+            var f=GPSStabilizer(startedAt:0,arrival:arrival)
+            precondition(f.timeout==Double(timeout))
+            for t in 0..<grace { precondition(f.add(pt(0,Double(t),8),now:Double(t))==nil) }
+            precondition(f.diagnostic.contains("Buscando precisión de 5 m"))
+            precondition(f.add(pt(0,Double(grace),8),now:Double(grace))?.acc==8)
+            var bad=GPSStabilizer(startedAt:0,arrival:arrival)
+            for t in 0..<timeout { precondition(bad.add(pt(0,Double(t),18),now:Double(t))==nil) }
+            precondition(bad.diagnostic.contains("Precisión insuficiente"))
+            precondition(bad.add(pt(0,Double(timeout)),now:Double(timeout))==nil)
+            var late=GPSStabilizer(startedAt:0,arrival:arrival)
+            for t in [timeout-3,timeout-2] { precondition(late.add(pt(0,Double(t)),now:Double(t))==nil) }
+            precondition(late.add(pt(0,Double(timeout)),now:Double(timeout))==nil)
+            var slow=GPSStabilizer(startedAt:0,arrival:arrival)
+            for t in [16,17] { precondition(slow.add(pt(0,Double(t)),now:Double(t))==nil) }
+            precondition(slow.add(pt(0,19),now:19) != nil)
+        }
+        do {
+            var f=GPSStabilizer(startedAt:0,arrival:true)
+            for t in 0..<10 { precondition(f.add(pt(Double(2*t),Double(t),4,1),now:Double(t))==nil) }
+            precondition(f.diagnostic.contains("Movimiento"))
+            precondition(f.add(pt(20,10),now:10)==nil)
+            precondition(f.add(pt(20,14),now:14)==nil)
+            precondition(f.diagnostic.contains("intermitente"))
+            precondition(f.add(pt(20,15),now:15)==nil)
+            f.interrupt()
+            precondition(f.add(pt(20,16),now:16)==nil)
+            precondition(f.add(pt(20,17),now:17)==nil)
+            precondition(f.add(pt(20,19),now:19) != nil)
+        }
+        print("v34: preferred accuracy, phase deadlines, poor indoor signal, motion and interrupted GPS: OK")
         print("Slope: uphill, downhill, uncertainty, missing/noisy altitude, horizontal unaffected: OK")
         print("GPS: stable, stale, duplicate, poor precision, moving, outlier, timeout, short, 150 m: OK")
     }

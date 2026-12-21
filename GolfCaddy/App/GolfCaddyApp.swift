@@ -1,4 +1,5 @@
 import SwiftUI
+import AppIntents
 
 @main
 struct GolfCaddyApp: App {
@@ -9,6 +10,7 @@ struct GolfCaddyApp: App {
             ContentView()
                 .environmentObject(caddy)
                 .task {
+                    GolfCaddyShortcuts.updateAppShortcutParameters()
                     await caddy.bootstrap()
                 }
         }

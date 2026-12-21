@@ -6,6 +6,23 @@
     <string>es</string>
     <key>CFBundleDisplayName</key>
     <string>GolfCaddy</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>es</string>
+    </array>
+    <key>INAlternativeAppNames</key>
+    <array>
+        <dict>
+            <key>INAlternativeAppName</key>
+            <string>Golf Caddy</string>
+            <key>INAlternativeAppNamePronunciationHint</key>
+            <string>Golf Cadi</string>
+        </dict>
+        <dict>
+            <key>INAlternativeAppName</key>
+            <string>Caddy de golf</string>
+        </dict>
+    </array>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
@@ -35,7 +52,7 @@
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>GolfCaddy necesita tu ubicación GPS para medir la distancia exacta de tus golpes en el campo.</string>
     <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-    <string>GolfCaddy mantiene el GPS activo entre la salida y la llegada de la bola aunque bloquees el iPhone mientras caminas.</string>
+    <string>GolfCaddy usa el GPS entre salida y llegada y, si preparas Siri, entre golpes durante la ronda aunque bloquees el iPhone.</string>
     <key>NSSiriUsageDescription</key>
     <string>Usa Siri para marcar salida y llegada de golpes, registrar el palo usado, calle o fuera y cerrar hoyos por voz.</string>
 </dict>

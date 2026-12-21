@@ -4,6 +4,7 @@ import WebKit
 struct CloudflareLoginSheet: View {
     @Environment(\.dismiss) private var dismiss
     let onAuthenticated: () -> Void
+    @State private var saveError = false
 
     var body: some View {
         NavigationStack {
@@ -22,11 +23,19 @@ struct CloudflareLoginSheet: View {
                 CloudflareWebView(
                     urlString: APIClient.shared.baseURLString,
                     onCookieCaptured: { cookieValue in
-                        APIClient.shared.saveCloudflareCookie(cookieValue)
+                        guard APIClient.shared.saveCloudflareCookie(cookieValue) else {
+                            saveError = true
+                            return
+                        }
                         onAuthenticated()
                         dismiss()
                     }
                 )
+            }
+            .alert("No se pudo guardar la sesión en el llavero", isPresented: $saveError) {
+                Button("Cerrar") { dismiss() }
+            } message: {
+                Text("Abre GolfCaddy desbloqueado y vuelve a iniciar sesión.")
             }
             .navigationTitle("Acceso Cloudflare")
             .navigationBarTitleDisplayMode(.inline)
