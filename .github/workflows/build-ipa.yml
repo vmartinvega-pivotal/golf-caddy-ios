@@ -17,12 +17,25 @@ jobs:
         run: |
           python3 scripts/release_version.py
           python3 tests/siri_contract_test.py
+          python3 tests/swift_delimiters_test.py
 
       - name: Install XcodeGen
         run: brew install xcodegen
 
       - name: Generate Xcode project
         run: xcodegen generate
+
+      - name: Check Swift syntax (all app sources)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sources=()
+          while IFS= read -r -d '' source; do
+            sources+=("$source")
+          done < <(find GolfCaddy -type f -name '*.swift' -print0)
+          xcrun swiftc -frontend -parse -target arm64-apple-ios17.0 \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" "${sources[@]}" \
+            2>&1 | tee "$RUNNER_TEMP/GolfCaddy-swift-parse.log"
 
       - name: Test GPS stabilization
         run: |
@@ -31,7 +44,19 @@ jobs:
 
       - name: Build unsigned .xcarchive
         run: |
-          xcodebuild             -project GolfCaddy.xcodeproj             -scheme GolfCaddy             -configuration Release             -sdk iphoneos             -destination 'generic/platform=iOS'             -archivePath "$RUNNER_TEMP/GolfCaddy.xcarchive"             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             CODE_SIGN_IDENTITY=""             DEVELOPMENT_TEAM=""             archive
+          set -euo pipefail
+          xcodebuild \
+            -project GolfCaddy.xcodeproj \
+            -scheme GolfCaddy \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/GolfCaddy.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" archive \
+            2>&1 | tee "$RUNNER_TEMP/GolfCaddy-xcodebuild.log"
 
       - name: Package unsigned IPA for SideStore
         run: |
@@ -61,3 +86,14 @@ jobs:
           name: GolfCaddy-unsigned-ipa
           path: GolfCaddy-unsigned.ipa
           retention-days: 30
+
+      - name: Upload compilation diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GolfCaddy-build-diagnostics
+          path: |
+            ${{ runner.temp }}/GolfCaddy-swift-parse.log
+            ${{ runner.temp }}/GolfCaddy-xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7

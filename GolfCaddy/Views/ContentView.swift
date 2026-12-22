@@ -2877,10 +2877,17 @@ struct SettingsTabView: View {
         }
     }
 
+    private var siriLocationStatus: String {
+        switch caddy.authorizationStatus {
+        case .authorizedAlways: return "Siempre"
+        case .authorizedWhenInUse: return "Al usar la app"
+        default: return "Sin permiso"
+        }
+    }
+
     private var siriSettingsSection: some View {
         Section("Siri y ubicación") {
-            LabeledContent("Ubicación", value: caddy.authorizationStatus == .authorizedAlways ? "Siempre" :
-                           caddy.authorizationStatus == .authorizedWhenInUse ? "Al usar la app" : "Sin permiso"))
+            LabeledContent("Ubicación", value: siriLocationStatus)
             LabeledContent("Ubicación exacta", value: caddy.preciseLocationEnabled ? "Activada" : "Desactivada")
             LabeledContent("Llavero en segundo plano", value: caddy.backgroundCredentialsOK == true ? "Preparadas" :
                            caddy.backgroundCredentialsOK == false ? "Revisar token" : "Sin verificar")
