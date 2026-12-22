@@ -18,6 +18,7 @@ jobs:
           python3 scripts/release_version.py
           python3 tests/siri_contract_test.py
           python3 tests/swift_delimiters_test.py
+          python3 tests/hole_header_contract_test.py
 
       - name: Install XcodeGen
         run: brew install xcodegen

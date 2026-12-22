@@ -694,7 +694,10 @@ final class GolfCaddyManager: NSObject, ObservableObject, CLLocationManagerDeleg
         let playsLikeDist = gpsValid && resolvedDist > 0 ? lastPlaysLikeDistanceM : nil
         let savedFix = gpsValid ? finalGPSFix : nil
 
-        self.selectedClub = usedClub
+        // The distance selector excludes putter; an explicit voice-recorded putt must not select a hidden club.
+        if usedClub != .putt {
+            self.selectedClub = usedClub
+        }
         self.isGoodShot = isGood
         self.fairwayHit = fairwayVal
 

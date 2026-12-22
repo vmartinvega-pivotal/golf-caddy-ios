@@ -69,6 +69,9 @@ struct CourseHoleDTO: Codable, Identifiable, Hashable {
     let stroke_index: Int
     let distance_m: Int
     let strokes_received: Int
+
+    // A missing distance must not appear to be a real yardage on the tee.
+    var distanceLabel: String { distance_m > 0 ? "\(distance_m) m" : "— m" }
 }
 
 struct CourseDTO: Codable, Identifiable, Hashable {
@@ -124,7 +127,7 @@ struct CourseDTO: Codable, Identifiable, Hashable {
                     hole_number: idx + 1,
                     par: p[idx],
                     stroke_index: (si != nil && idx < si!.count) ? si![idx] : (idx + 1),
-                    distance_m: (d != nil && idx < d!.count) ? d![idx] : 350,
+                    distance_m: (d != nil && idx < d!.count) ? d![idx] : 0,
                     strokes_received: 0
                 )
             }
@@ -399,7 +402,7 @@ struct RoundSummaryDTO: Codable, Identifiable, Hashable {
                 hole_number: idx + 1,
                 par: p[idx],
                 stroke_index: holeSI,
-                distance_m: idx < d.count ? d[idx] : 350,
+                distance_m: idx < d.count ? d[idx] : 0,
                 strokes_received: rec
             )
         }

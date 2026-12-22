@@ -1,6 +1,6 @@
 # GolfCaddy iOS (Nativo SwiftUI + Siri + GPS en Segundo Plano)
 
-Cliente nativo de iOS en **SwiftUI** (`v35`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
+Cliente nativo de iOS en **SwiftUI** (`v36`) conectado al backend `golf-caddy-pwa` (FastAPI + SQLite en `golf.vicentemartinvega.com`), diseñado para compilarse gratis mediante **GitHub Actions** y firmarse/instalarse en el iPhone sin cuenta de desarrollador de pago mediante **SideStore**.
 
 ---
 
@@ -26,8 +26,8 @@ Cliente nativo de iOS en **SwiftUI** (`v35`) conectado al backend `golf-caddy-pw
 ## 1. Sincronizar el ZIP en tu repositorio y compilar el `.ipa` gratis
 
 ```bash
-/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v35.zip /ruta/a/tu/repo-ios \
-  --commit "fix(v35): correct Swift compilation" \
+/ruta/a/tu/repo-ios/scripts/sync_from_zip.sh ~/Downloads/golf-caddy-ios-v36.zip /ruta/a/tu/repo-ios \
+  --commit "feat(v36): improve hole header and club selector" \
   --push
 ```
 
@@ -134,3 +134,9 @@ Espera el sonido y «Salida fijada» antes de caminar. Marca llegada quieto junt
 - Se corrige un paréntesis sobrante en SettingsTabView: el estado de ubicación se calcula en una propiedad String separada, con los mismos valores visibles.
 - Se conservan las mejoras de GPS, Siri y Keychain de v34. No hay cambios de datos ni de API.
 - CI comprueba delimitadores Swift y ejecuta el parser de Swift sobre todos los archivos de la aplicación antes del archive. Si falla la compilación, descarga el artefacto **GolfCaddy-build-diagnostics** de la ejecución de GitHub Actions y comparte las líneas `error:` o el log completo. El archive sigue sin firma y requiere metadata de App Intents.
+
+
+## Novedades v36 — Legibilidad en el campo
+- Cabecera de hoyo con Par y metros de tarjeta más grandes; conserva HCP y golpes extra. Si faltan los metros de tarjeta, muestra — m en vez de estimarlos.
+- Selector de distancia sin Putt; los putts se indican en Cerrar hoyo. Se mantienen histórico, estadísticas y registro explícito de putts por Siri en iOS.
+- Se conserva sin cambios la estabilización GPS de v34/v35, los comandos Siri y el contrato de datos. Primera versión funcional cerrada para prueba de campo; validación en iPhone pendiente.

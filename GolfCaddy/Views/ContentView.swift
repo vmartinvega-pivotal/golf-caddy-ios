@@ -442,57 +442,81 @@ struct FieldTabView: View {
     }
 
     private var holeHeaderCard: some View {
-        HStack(spacing: 10) {
-            Button {
-                if caddy.currentHoleNumber > 1 {
-                    caddy.selectHole(caddy.currentHoleNumber - 1)
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Button {
+                    if caddy.currentHoleNumber > 1 {
+                        caddy.selectHole(caddy.currentHoleNumber - 1)
+                    }
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.headline.bold())
+                        .frame(width: 44, height: 44)
+                        .background(Color.wtCardElevated)
+                        .clipShape(Circle())
                 }
-            } label: {
-                Image(systemName: "chevron.left")
-                    .font(.headline.bold())
-                    .frame(width: 40, height: 40)
-                    .background(Color.wtCardElevated)
-                    .clipShape(Circle())
+                .disabled(caddy.currentHoleNumber <= 1)
+                .accessibilityLabel("Hoyo anterior")
+
+                Spacer()
+
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("HOYO")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Text("\(caddy.currentHoleNumber)")
+                        .font(.title.weight(.semibold))
+                        .monospacedDigit()
+                }
+
+                Spacer()
+
+                Button {
+                    if caddy.currentHoleNumber < 18 {
+                        caddy.selectHole(caddy.currentHoleNumber + 1)
+                    }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.headline.bold())
+                        .frame(width: 44, height: 44)
+                        .background(Color.wtCardElevated)
+                        .clipShape(Circle())
+                }
+                .disabled(caddy.currentHoleNumber >= 18)
+                .accessibilityLabel("Hoyo siguiente")
             }
-            .disabled(caddy.currentHoleNumber <= 1)
-
-            Spacer()
-
-            VStack(spacing: 2) {
-                Text("HOYO")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Text("\(caddy.currentHoleNumber)")
-                    .font(.title.weight(.semibold))
-            }
-
-            Spacer()
 
             if let meta = currentHoleMeta {
                 let extra = meta.strokes_received
-                HStack(spacing: 10) {
-                    VStack(alignment: .center, spacing: 6) {
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(spacing: 5) {
                         Text("Par \(meta.par)")
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 3)
+                            .font(.system(.title2, design: .rounded).weight(.bold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                             .background(Color.primary)
                             .foregroundStyle(Color.wtCard)
-                            .clipShape(Capsule())
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
 
                         Text("HCP: \(meta.stroke_index)")
-                            .font(.caption.weight(.bold))
+                            .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                     }
+                    .frame(maxWidth: .infinity)
 
-                    VStack(alignment: .center, spacing: 6) {
-                        Text("\(meta.distance_m) m")
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 3)
-                            .background(Color.wtGreen.opacity(0.18))
+                    VStack(spacing: 5) {
+                        Text(meta.distanceLabel)
+                            .font(.system(.title, design: .rounded).weight(.bold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(Color.wtGreenTint)
                             .foregroundStyle(Color.wtGreen)
-                            .clipShape(Capsule())
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .accessibilityLabel(meta.distance_m > 0 ? "Distancia del hoyo: \(meta.distance_m) metros" : "Distancia del hoyo no disponible")
 
                         Text(extra >= 0 ? "+\(extra)" : "\(extra)")
                             .font(.caption.weight(.semibold))
@@ -502,23 +526,9 @@ struct FieldTabView: View {
                             .foregroundStyle(Color.wtNeutral)
                             .clipShape(Capsule())
                     }
+                    .frame(maxWidth: .infinity)
                 }
             }
-
-            Spacer()
-
-            Button {
-                if caddy.currentHoleNumber < 18 {
-                    caddy.selectHole(caddy.currentHoleNumber + 1)
-                }
-            } label: {
-                Image(systemName: "chevron.right")
-                    .font(.headline.bold())
-                    .frame(width: 40, height: 40)
-                    .background(Color.wtCardElevated)
-                    .clipShape(Circle())
-            }
-            .disabled(caddy.currentHoleNumber >= 18)
         }
         .padding(12)
         .background(Color.wtCard)
@@ -760,7 +770,7 @@ struct FieldTabView: View {
             }
 
             LazyVGrid(columns: clubColumns, spacing: 8) {
-                ForEach(GolfClub.allCases) { club in
+                ForEach(GolfClub.allCases.filter { $0 != .putt }) { club in
                     Button {
                         caddy.selectedClub = club
                     } label: {
@@ -1220,7 +1230,7 @@ struct HoleDetailSheetView: View {
                         HStack {
                             Text("Par / Distancia / HCP")
                             Spacer()
-                            Text("Par \(meta.par) · \(meta.distance_m) m · HCP \(meta.stroke_index)")
+                            Text("Par \(meta.par) · \(meta.distanceLabel) · HCP \(meta.stroke_index)")
                                 .font(.subheadline.weight(.bold))
                         }
                     }
